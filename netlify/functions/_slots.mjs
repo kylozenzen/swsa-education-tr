@@ -145,14 +145,19 @@ export function timeKey(value) {
   return `${Number(match[1])}:${match[2] || "00"}`;
 }
 
+/** "Any time" tours (a box on the tour card) file by name whatever time is typed. */
+export function isAnyTime(slot) {
+  return Boolean(slot?.anyTime) && Boolean(String(slot?.time || "").trim());
+}
+
 function aliasesFor(slot) {
   const aliases = new Set([slot.label, slot.name, ...(Array.isArray(slot.aliases) ? slot.aliases : [])]);
   const names = [slot.name, ...nicknamesFor(slot)].filter(Boolean);
   const times = timeVariants(slot.time);
   for (const name of names) {
     if (times.length) times.forEach((time) => aliases.add(`${name} ${time}`));
-    // Every tour also answers to its bare name: the name is the tour, and any
-    // time typed after it is read by matchTourAtStart.
+    // Every tour also answers to its bare name, so matchTourAtStart can read the
+    // time after it: a listed time, or a reply saying which times are listed.
     aliases.add(name);
   }
   for (const alias of [...aliases]) {
@@ -213,12 +218,23 @@ const LOOSE_TIME_UNTIMED = looseTime(`(?!${COUNT_AFTER})`);
 // or nothing follows its name, so "beluga keepers said..." stays chat.
 const STATUS_START = /^(?:$|(?:APON|AOPN|A[-.\s]PON|NS|DNS|ISSUES?|NO[-\s]*SHOW|DID\s+NOT|DIDN['’]?T|NEVER\s+SHOWED|NOT\s+SOLD|UNSOLD|SOMETHING\s+HAPPENED|PROBLEM|ALL\s+(?:NORMAL|GOOD)|NORMAL|GOOD|FINE|OK(?:AY)?|NO\s+ISSUES?|OPERATIONAL\s+NORMAL|WENT\s+WELL)\b)/i;
 
+const sameName = (a, b) => normalizeTour(a?.name || "") === normalizeTour(b?.name || "");
 const trimLead = (value) => String(value || "").replace(/^\s*[:;,—-]\s*/, "").trim();
+
+/** The listed times for a tour, as written on its catalog rows. */
+function listedTimes(slot, slots) {
+  return runtimeSlots(slots)
+    .filter((row) => sameName(row, slot) && String(row.time || "").trim())
+    .map((row) => String(row.time).trim());
+}
 
 /**
  * The tour at the start of a message, plus the time typed after it.
- * Every tour is its name plus any time (or none): "penguin 4:15" files under
- * PENGUIN even when 4:15 is not in the catalog, and "fam 9:30" keeps 9:30.
+ * A tour with listed times must use one of them: no time, or a time that isn't
+ * listed, comes back as needTime / unlisted so the bot can say which times are
+ * listed. A tour with no listed times files on its name alone (a typed time is
+ * read and set aside, not saved as a note). "Any time" tours keep filing under
+ * the tour whatever time is typed.
  */
 function matchTourAtStart(body, slots) {
   const cleaned = cleanInput(body);
@@ -227,32 +243,30 @@ function matchTourAtStart(body, slots) {
     if (!match) continue;
     let remainder = trimLead(cleaned.slice(match[0].length));
     const slotTime = String(record.slot.time || "").trim();
-    let time = "";
+    const found = { slot: record.slot, alias: record.alias };
+
     if (slotTime && /\d/.test(record.alias)) {
       // "shark 11 30" is 11:30, not SHARK 11 with a note of "30".
       if (/^\d/.test(remainder)) continue;
-      time = timeKey(slotTime);
-    } else {
-      const typed = remainder.match(slotTime ? LOOSE_TIME : LOOSE_TIME_UNTIMED);
-      if (typed) {
-        time = timeKey(typed[0]);
-        remainder = trimLead(remainder.slice(typed[0].length));
-      } else if (slotTime && !STATUS_START.test(remainder)) {
-        continue;
-      }
+      return { ...found, remainder, time: timeKey(slotTime) };
     }
-    return { slot: record.slot, alias: record.alias, remainder, time };
+
+    const typed = remainder.match(slotTime ? LOOSE_TIME : LOOSE_TIME_UNTIMED);
+    if (typed) remainder = trimLead(remainder.slice(typed[0].length));
+    else if (slotTime && !STATUS_START.test(remainder)) continue; // "beluga keepers said..." is chat
+
+    if (!slotTime) return { ...found, remainder, time: "" };
+    if (isAnyTime(record.slot)) return { ...found, remainder, time: timeKey(slotTime) };
+    if (!typed) return { ...found, remainder, time: "", needTime: true };
+    const time = timeKey(typed[0]);
+    const row = runtimeSlots(slots).find((r) => sameName(r, record.slot) && timeKey(r.time) === time);
+    if (row) return { ...found, slot: row, remainder, time };
+    return { ...found, remainder, time, unlisted: true };
   }
   return null;
 }
 
-const sameName = (a, b) => normalizeTour(a?.name || "") === normalizeTour(b?.name || "");
 
-/** The catalog row for a typed time, when the tour has one; else the tour matched. */
-function rowForTime(slot, time, slots) {
-  if (!time) return slot;
-  return runtimeSlots(slots).find((row) => sameName(row, slot) && timeKey(row.time) === time) || slot;
-}
 
 /**
  * How a report reads: the catalog label when the time is the catalog's own
@@ -502,17 +516,26 @@ export function parseReportCommand(text, slots = DEFAULT_TOURS) {
   }
 
   const vip = isVipTour(tourMatch.slot);
-  let time = tourMatch.time;
-  let { leader, rest } = vip ? extractLeader(tourMatch.remainder) : { leader: "", rest: tourMatch.remainder };
-  if (vip && !time) {
-    // "vip sarah 12:30" — the time can come after the leader too.
-    const typed = rest.match(LOOSE_TIME_UNTIMED);
-    if (typed) {
-      time = timeKey(typed[0]);
-      rest = trimLead(rest.slice(typed[0].length));
-    }
+  const { time } = tourMatch;
+  if (tourMatch.needTime || tourMatch.unlisted) {
+    const listed = listedTimes(tourMatch.slot, slots);
+    const name = String(tourMatch.slot.name || tourLabel(tourMatch.slot)).trim();
+    const example = `${correction ? "fix " : ""}${commandFor(tourMatch.slot, listed[0])}`;
+    const opening = tourMatch.unlisted
+      ? `${name} ${time} isn't a listed time.`
+      : `Which ${name} time?`;
+    return {
+      kind: "error",
+      message: `${opening} Listed: ${listed.join(", ")}. Send it like “${example} ${correction ? "ns" : "apon"}”.${tourMatch.unlisted ? " If the time changed, a supervisor can add it in Manage tours." : ""}`,
+    };
   }
-  const slot = rowForTime(tourMatch.slot, time, slots);
+  let { leader, rest } = vip ? extractLeader(tourMatch.remainder) : { leader: "", rest: tourMatch.remainder };
+  if (vip) {
+    // "vip sarah 12:30" — a time after the leader is set aside like one before it.
+    const typed = rest.match(LOOSE_TIME_UNTIMED);
+    if (typed) rest = trimLead(rest.slice(typed[0].length));
+  }
+  const slot = tourMatch.slot;
   const label = reportLabel(slot, time);
   const command = `${correction ? "fix " : ""}${commandFor(slot, time)}${vip && leader ? ` ${leader.toLowerCase()}` : ""}`;
   const parsedStatus = matchStatus(rest);
@@ -659,13 +682,14 @@ export function commandHelp(slots = DEFAULT_TOURS) {
   const untimed = runtimeSlots(slots).find((slot) => !String(slot.time || "").trim() && !isVipTour(slot) && !isOrientationTour(slot));
   const first = exampleCommand(slots);
   return [
-    "Send the tour and time — any time works:",
+    "Send the tour and its time:",
     "",
     first,
     `${exampleCommand(slots, 1)} ns`,
-    ...(untimed ? [`${commandFor(untimed, "")}   (no time? just the tour name)`] : []),
+    ...(untimed ? [`${commandFor(untimed, "")}   (tours with no listed time: just the name)`] : []),
     "",
     "Nothing after it = APON. Add NS or DNS, or describe what happened.",
+    "Use the times on the tour list. A time that isn't listed gets a reply with the listed times.",
     "Need to change a report? Send fix + tour + time + the new status:",
     `fix ${first} ns`,
     ...(runtimeSlots(slots).some(isOrientationTour) ? ["Orientation: start with “orientation”, then write the day — times and all."] : []),
@@ -725,7 +749,8 @@ export function resolveTour(submission, tours = DEFAULT_TOURS) {
 
 /**
  * A report for a time the catalog row doesn't carry ("PENGUIN 4:15" filed on the
- * PENGUIN 2:45 row) is its own group: "<row id>@4:15". Mirrored in shift.html.
+ * PENGUIN 2:45 row, which v14 briefly allowed) is its own group: "<row id>@4:15".
+ * Mirrored in shift.html.
  */
 export function groupKeyFor(submission, tour) {
   const own = timeKey(tour?.time);
