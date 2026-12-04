@@ -140,6 +140,10 @@ export async function addSubmission(input) {
     who: cleanText(input.who, 120),
     // VIP tours: the guide who led it (may differ from who reported it).
     leader: cleanText(input.leader, 60),
+    // The time the guide typed ("4:15"), or "" for none. Left off when the
+    // sender gave no time field at all (web form, supervisor entry), so those
+    // reports keep using their catalog row's time.
+    ...(typeof input.time === "string" ? { time: cleanText(input.time, 20) } : {}),
     source: cleanText(input.source, 40) || "web",
     sourceId,
     senderId: cleanText(input.senderId, 120),

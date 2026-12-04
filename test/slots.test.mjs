@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { DEFAULT_TOURS, commandHelp, extractLeader, groupSubmissions, isJunkNote, isVipTour, normalizeOverride, normalizeOverrides, parseReportMessage, pickVipSlot, tourFormRequest } from "../netlify/functions/_slots.mjs";
+import { DEFAULT_TOURS, commandFor, commandHelp, extractLeader, groupSubmissions, isJunkNote, isVipTour, normalizeOverride, normalizeOverrides, normalizeTour, parseReportMessage, pickVipSlot, reportKey, submissionKey, submissionLabel, timeKey, tourFormRequest } from "../netlify/functions/_slots.mjs";
 
 const tourFormCommands = [
   "tour form",
@@ -357,48 +357,168 @@ test("a timed tour still files with its time", () => {
   assert.equal(parseReportMessage("penguin 2:45").kind, "report");
 });
 
-test("a tour word plus an unknown time still gets the warning", () => {
-  assert.equal(parseReportMessage("penguin 9:15 apon").kind, "error");
-});
-
-// --- Nicknames and "any time" tours -----------------------------------------
+// --- Every tour is its name plus any time (Dec 2026) --------------------------
 
 const withBeluga = (extra) => DEFAULT_TOURS.map((t) => (t.name === "BELUGA" ? { ...t, ...extra } : t));
 
-test("an any-time tour files whatever time is typed", () => {
-  const tours = withBeluga({ anyTime: true });
-  for (const message of ["beluga 5 apon", "beluga 5:00", "beluga 500 ns", "beluga at 5pm apon", "beluga 2 apon", "beluga apon", "beluga"]) {
-    const parsed = parseReportMessage(message, tours);
+test("any time typed after a tour files under that tour and keeps the time", () => {
+  for (const [message, label, time] of [
+    ["penguin 9:15 apon", "PENGUIN 9:15", "9:15"],
+    ["penguin 415", "PENGUIN 4:15", "4:15"],
+    ["shark 1:30", "SHARK 1:30", "1:30"],
+    ["beluga 5", "BELUGA 5:00", "5:00"],
+    ["beluga at 5pm apon", "BELUGA 5:00", "5:00"],
+    ["killer whale 3", "KILLER WHALE 3:00", "3:00"],
+    ["sea lion 4:30", "SEALION 4:30", "4:30"],
+    ["aldabra 1 ns", "ALDABRA 1:00", "1:00"],
+    ["pip 9:45", "PIP 9:45", "9:45"],
+    ["penguin 5p apon", "PENGUIN 5:00", "5:00"],
+  ]) {
+    const parsed = parseReportMessage(message);
     assert.equal(parsed.kind, "report", message);
-    assert.equal(parsed.label, "BELUGA 2:00", message);
-    assert.equal(parsed.note, "", message);
+    assert.equal(parsed.label, label, message);
+    assert.equal(parsed.time, time, message);
   }
 });
 
+test("a catalog time still lands on its own row and label", () => {
+  assert.equal(parseReportMessage("penguin 245").slotId, "legacy-11");
+  assert.equal(parseReportMessage("penguin 3:45").slotId, "legacy-12");
+  assert.equal(parseReportMessage("pip 11 apon").label, "PIP 11:00AM");
+  assert.equal(parseReportMessage("pip 11 apon").time, "11:00");
+});
+
+test("tour name and time with nothing after is APON for every tour", () => {
+  const tours = DEFAULT_TOURS.filter((t) => !isVipTour(t) && !/ORIENTATION/.test(t.name));
+  for (const tour of tours) {
+    for (const time of ["4:20", ""]) {
+      const message = `${tour.name.toLowerCase()}${time ? ` ${time}` : ""}`;
+      const parsed = parseReportMessage(message);
+      assert.equal(parsed.kind, "report", message);
+      assert.equal(parsed.status, "APON", message);
+      assert.equal(parsed.note, "", message);
+      assert.equal(parsed.time, time, message);
+    }
+  }
+});
+
+test("tours with no time file on the name alone, and take a time if one is typed", () => {
+  for (const name of ["fam", "uae", "uae non op", "aat non op", "all swim non op", "Fam apon", "UAE ns"]) {
+    const parsed = parseReportMessage(name);
+    assert.equal(parsed.kind, "report", name);
+    assert.equal(parsed.time, "", name);
+  }
+  assert.equal(parseReportMessage("fam 9:30").label, "Fam 9:30");
+  assert.equal(parseReportMessage("fam 930 apon").note, "");
+  assert.equal(parseReportMessage("uae 10 ns").label, "UAE 10:00");
+  assert.equal(parseReportMessage("all swim non op 1:30").label, "ALL SWIM NON OP 1:30");
+});
+
+test("a guest count on a tour with no time is a note, not a time", () => {
+  const parsed = parseReportMessage("fam 2 guests no show");
+  assert.equal(parsed.time, "");
+  assert.equal(parsed.note, "2 guests no show");
+  assert.equal(parseReportMessage("uae 10 min late guest").time, "");
+});
+
+test("a timed tour with no time typed files under the name alone", () => {
+  const parsed = parseReportMessage("penguin apon");
+  assert.equal(parsed.kind, "report");
+  assert.equal(parsed.label, "PENGUIN");
+  assert.equal(parsed.time, "");
+  assert.equal(parseReportMessage("penguin").status, "APON");
+});
+
+test("a VIP can carry a time before or after the leader", () => {
+  assert.equal(parseReportMessage("vip 12:30 sarah").leader, "sarah");
+  assert.equal(parseReportMessage("vip 12:30 sarah").time, "12:30");
+  assert.equal(parseReportMessage("vip sarah 12:30 ns").time, "12:30");
+  assert.equal(parseReportMessage("vip sarah 12:30 ns").status, "NS");
+});
+
+test("a tour name in chat is still chat", () => {
+  assert.equal(parseReportMessage("beluga keepers said hi").kind, "ignore");
+  assert.equal(parseReportMessage("penguin keepers said they're short").kind, "ignore");
+});
+
 test("an any-time tour keeps the note after the time", () => {
-  const parsed = parseReportMessage("beluga 5 guest arrived late", withBeluga({ anyTime: true }));
+  const parsed = parseReportMessage("beluga 5 guest arrived late");
   assert.equal(parsed.status, "ISSUE");
   assert.equal(parsed.note, "guest arrived late");
 });
 
-test("an any-time tour name in chat is still chat", () => {
-  assert.equal(parseReportMessage("beluga keepers said hi", withBeluga({ anyTime: true })).kind, "ignore");
-});
-
-test("without any-time, a new time still warns", () => {
-  assert.equal(parseReportMessage("beluga 5 apon").kind, "error");
-});
-
-test("nicknames work with every time of the tour", () => {
+test("nicknames and built-in short names work with any time", () => {
   const tours = withBeluga({ nicknames: ["BEL", "WHITE WHALE"] });
   assert.equal(parseReportMessage("bel 2 apon", tours).label, "BELUGA 2:00");
+  assert.equal(parseReportMessage("bel 4:30 apon", tours).label, "BELUGA 4:30");
   assert.equal(parseReportMessage("white whale 200 ns", tours).status, "NS");
-  assert.equal(parseReportMessage("bel apon", tours).kind, "ignore");
+  assert.equal(parseReportMessage("sl 3").label, "SEALION 3:00");
+  assert.equal(parseReportMessage("kw 5:15 ns").label, "KILLER WHALE 5:15");
 });
 
-test("nicknames plus any time file on the nickname alone", () => {
-  const tours = withBeluga({ nicknames: ["BEL"], anyTime: true });
-  assert.equal(parseReportMessage("bel 4:30 apon", tours).label, "BELUGA 2:00");
+test("shark 11 30 reads as 11:30", () => {
+  assert.equal(parseReportMessage("shark 11 30").label, "SHARK 11:30");
+});
+
+test("timeKey writes every form of a time the same way", () => {
+  for (const [input, key] of [["245", "2:45"], ["2 45", "2:45"], ["2:45pm", "2:45"], ["11", "11:00"], ["11:00AM", "11:00"], ["1030", "10:30"], ["", ""]]) {
+    assert.equal(timeKey(input), key, input);
+  }
+});
+
+// --- Fixing a report --------------------------------------------------------
+
+test("the fix command for every tour reads back as that same tour and time", () => {
+  for (const tour of DEFAULT_TOURS.filter((t) => !isVipTour(t) && !/ORIENTATION/.test(t.name))) {
+    for (const time of [tour.time, "4:20", ""]) {
+      const command = `fix ${commandFor(tour, time)} ns`;
+      const parsed = parseReportMessage(command);
+      assert.equal(parsed.kind, "report", command);
+      assert.equal(parsed.correction, true, command);
+      assert.equal(parsed.status, "NS", command);
+      assert.equal(normalizeTour(parsed.tourName), normalizeTour(tour.name), command);
+      assert.equal(parsed.time, timeKey(time), command);
+    }
+  }
+});
+
+test("fix works for a time that is not in the catalog", () => {
+  const parsed = parseReportMessage("fix penguin 4:15 ns");
+  assert.equal(parsed.kind, "report");
+  assert.equal(parsed.correction, true);
+  assert.equal(parsed.label, "PENGUIN 4:15");
+});
+
+test("a fix naming no known tour gets an answer instead of silence", () => {
+  const parsed = parseReportMessage("fix pengiun 2:45 ns");
+  assert.equal(parsed.kind, "error");
+  assert.match(parsed.message, /fix \+ tour name \+ time/);
+  assert.equal(parseReportMessage("fix the radio please").kind, "ignore");
+});
+
+test("an unclear status says exactly what to send for that tour", () => {
+  assert.match(parseReportMessage("penguin 4:15 cancelled").message, /“penguin 4:15 ns”/);
+  assert.match(parseReportMessage("fix fam cancelled").message, /“fix fam ns”/);
+});
+
+test("one report per tour and time: keys ignore how the time was typed", () => {
+  const penguin = DEFAULT_TOURS.find((t) => t.id === "legacy-11");
+  assert.equal(submissionKey({ slotId: "legacy-11", time: "245" }), reportKey(penguin, "2:45"));
+  // Older reports carry no time and use their row's.
+  assert.equal(submissionKey({ slotId: "legacy-11" }), reportKey(penguin, "2:45"));
+  assert.notEqual(submissionKey({ slotId: "legacy-11", time: "4:15" }), reportKey(penguin, "2:45"));
+  assert.notEqual(submissionKey({ slotId: "legacy-11", time: "" }), reportKey(penguin, "2:45"));
+});
+
+test("reports for an off-catalog time group and label under that time", () => {
+  const groups = groupSubmissions([
+    { id: "1", slotId: "legacy-11", status: "APON", time: "2:45" },
+    { id: "2", slotId: "legacy-11", status: "NS", time: "4:15" },
+    { id: "3", slotId: "legacy-11", status: "APON" },
+  ]);
+  assert.deepEqual(groups.map((g) => g.label), ["PENGUIN 2:45", "PENGUIN 4:15"]);
+  assert.deepEqual(groups[0].entries.map((e) => e.id), ["1", "3"]);
+  assert.equal(submissionLabel({ slotId: "legacy-18", time: "9:30" }), "Fam 9:30");
 });
 
 test("a time typed 11:00AM in the catalog matches 11", () => {
@@ -421,7 +541,7 @@ test("an issue wording keeps the issue even when NS appears", () => {
 test("a one- or two-word leftover asks instead of guessing", () => {
   const parsed = parseReportMessage("penguin 245 cancelled");
   assert.equal(parsed.kind, "error");
-  assert.match(parsed.message, /NS, DNS, an issue, or all normal/);
+  assert.match(parsed.message, /APON, NS, DNS, or what happened/);
 });
 
 test("both NS and DNS in one message is not guessed", () => {
