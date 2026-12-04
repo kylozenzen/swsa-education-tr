@@ -55,24 +55,31 @@ function reset() {
 
 test("a second report for the same tour and time says exactly how to fix it", async () => {
   reset();
-  assert.match(await send("penguin 4:15 apon", "Mike"), /✅ PENGUIN 4:15: APON/);
-  const reply = await send("penguin 4:15 ns", "Ana");
-  assert.match(reply, /PENGUIN 4:15 already has a report today from Mike/);
-  assert.match(reply, /fix penguin 4:15 ns/);
+  assert.match(await send("penguin 3:45 apon", "Mike"), /✅ PENGUIN 3:45: APON/);
+  const reply = await send("penguin 3:45 ns", "Ana");
+  assert.match(reply, /PENGUIN 3:45 already has a report today from Mike/);
+  assert.match(reply, /fix penguin 3:45 ns/);
   assert.doesNotMatch(reply, /Submitted by/);
 
-  const fixed = await send("fix penguin 4:15 ns", "Ana");
-  assert.match(fixed, /✏️ PENGUIN 4:15: NS \(updated — replaces Mike's report\)/);
+  const fixed = await send("fix penguin 3:45 ns", "Ana");
+  assert.match(fixed, /✏️ PENGUIN 3:45: NS \(updated — replaces Mike's report\)/);
   const day = await getDay(chicagoToday());
-  assert.deepEqual(day.submissions.map((s) => [s.time, s.status, s.who]), [["4:15", "NS", "Ana"]]);
+  assert.deepEqual(day.submissions.map((s) => [s.time, s.status, s.who]), [["3:45", "NS", "Ana"]]);
 });
 
-test("different times of one tour are separate reports", async () => {
+test("different listed times of one tour are separate reports", async () => {
   reset();
   await send("penguin 2:45");
-  const reply = await send("penguin 4:15", "Mike");
-  assert.match(reply, /✅ PENGUIN 4:15: APON/);
+  const reply = await send("penguin 3:45", "Mike");
+  assert.match(reply, /✅ PENGUIN 3:45: APON/);
   assert.equal((await getDay(chicagoToday())).submissions.length, 2);
+});
+
+test("a time that isn't listed is not saved and the reply lists the times", async () => {
+  reset();
+  const reply = await send("penguin 4:15 apon");
+  assert.match(reply, /PENGUIN 4:15 isn't a listed time\. Listed: 2:45, 3:45/);
+  assert.equal((await getDay(chicagoToday())).submissions.length, 0);
 });
 
 test("tours with no time file on the name and fix on the name", async () => {
@@ -86,29 +93,17 @@ test("tours with no time file on the name and fix on the name", async () => {
   assert.deepEqual(day.submissions.map((s) => [s.time, s.status]).sort(), [["", "APON"], ["", "DNS"]]);
 });
 
-test("a fix with no time updates the tour's only report and keeps its time", async () => {
-  reset();
-  await send("fam 9:30");
-  assert.match(await send("fix fam ns"), /✏️ Fam 9:30: NS/);
-  const [only] = (await getDay(chicagoToday())).submissions;
-  assert.equal(only.time, "9:30");
-});
-
-test("a fix with no time on a tour with several reports asks which one", async () => {
+test("a fix on a tour with listed times asks which time", async () => {
   reset();
   await send("penguin 2:45");
-  await send("penguin 4:15", "Mike");
   const reply = await send("fix penguin ns", "Ana");
-  assert.match(reply, /PENGUIN has 2 reports today/);
+  assert.match(reply, /Which PENGUIN time\? Listed: 2:45, 3:45/);
   assert.match(reply, /fix penguin 2:45 ns/);
-  assert.match(reply, /fix penguin 4:15 ns/);
 });
 
-test("a VIP fix replaces that leader's report and keeps the time", async () => {
+test("a VIP fix replaces that leader's report", async () => {
   reset();
-  await send("vip 12:30 sarah");
-  assert.match(await send("fix vip sarah ns"), /✏️ VIP \(tour 1\) 12:30 \(led by sarah\): NS/);
-  const day = await getDay(chicagoToday());
-  assert.equal(day.submissions.length, 1);
-  assert.equal(day.submissions[0].time, "12:30");
+  await send("vip sarah");
+  assert.match(await send("fix vip sarah ns"), /✏️ VIP \(tour 1\) \(led by sarah\): NS/);
+  assert.equal((await getDay(chicagoToday())).submissions.length, 1);
 });

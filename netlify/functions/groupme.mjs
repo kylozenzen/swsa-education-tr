@@ -1,7 +1,7 @@
 import { addSubmission, chicagoToday, claimCooldown, getDay, getTourConfig, removeSubmission } from "./_store.mjs";
 import { commandFor, commandHelp, isVipTour, normalizeTour, parseReportMessage, pickVipSlot, reportLabel, resolveTour, submissionKey, submissionLabel, submissionTime, timeKey, tourFormRequest } from "./_slots.mjs";
 
-const VERSION = "groupme-v14-2026-12-04-any-time-fix";
+const VERSION = "groupme-v15-2026-12-04-listed-times";
 const json = (data, status = 200) => Response.json(data, {
   status,
   headers: { "cache-control": "no-store" },
@@ -60,7 +60,7 @@ function welcomeMessage() {
   return [
     "👋 Education Bot is connected.",
     "",
-    "Just send your tour and time — any time works. No time? Just the tour name.",
+    "Just send your tour and its listed time. Tours with no listed time: just the name.",
     "Nothing after it = APON. To change a report: fix + tour + time + new status.",
     "Send “help” for examples.",
   ].join("\n");
