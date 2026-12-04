@@ -1,7 +1,7 @@
 import { addSubmission, chicagoToday, claimCooldown, getDay, getTourConfig, removeSubmission } from "./_store.mjs";
-import { commandHelp, isVipTour, parseReportMessage, pickVipSlot, tourFormRequest } from "./_slots.mjs";
+import { commandFor, commandHelp, isVipTour, normalizeTour, parseReportMessage, pickVipSlot, reportLabel, resolveTour, submissionKey, submissionLabel, submissionTime, timeKey, tourFormRequest } from "./_slots.mjs";
 
-const VERSION = "groupme-v13-2026-10-09-chat-safe";
+const VERSION = "groupme-v14-2026-12-04-any-time-fix";
 const json = (data, status = 200) => Response.json(data, {
   status,
   headers: { "cache-control": "no-store" },
@@ -60,8 +60,9 @@ function welcomeMessage() {
   return [
     "👋 Education Bot is connected.",
     "",
-    "Just send your tour and time.",
-    "No status = APON. Send “help” for the current tour examples.",
+    "Just send your tour and time — any time works. No time? Just the tour name.",
+    "Nothing after it = APON. To change a report: fix + tour + time + new status.",
+    "Send “help” for examples.",
   ].join("\n");
 }
 
@@ -80,6 +81,7 @@ async function saveOneReport({ parsed, senderName, senderId, sourceId }) {
     status: parsed.status,
     note: parsed.note,
     leader: parsed.leader || "",
+    time: parsed.time || "",
     who: senderName,
     source: "groupme",
     sourceId,
@@ -87,16 +89,64 @@ async function saveOneReport({ parsed, senderName, senderId, sourceId }) {
   });
 }
 
-function confirmationLine(parsed, duplicate = false) {
+function confirmationLine(parsed, duplicate = false, replaced = null) {
+  const mark = duplicate ? "↩️" : replaced ? "✏️" : "✅";
+  const after = replaced ? ` (updated — replaces ${replaced})` : "";
   if (parsed.orientation) {
     const lines = parsed.note ? parsed.note.split("\n").length : 0;
     const status = parsed.status === "APON" ? "" : ` ${parsed.status}`;
-    return `${duplicate ? "↩️" : "✅"} ${parsed.label}${status}: ${lines ? `day summary saved (${lines} line${lines === 1 ? "" : "s"})` : "saved — no summary yet"}`;
+    return `${mark} ${parsed.label}${status}: ${lines ? `day summary saved (${lines} line${lines === 1 ? "" : "s"})` : "saved — no summary yet"}${after}`;
   }
   const statusText = parsed.status === "APON" ? "APON" : parsed.status;
   const note = parsed.note ? ` — ${parsed.note}` : "";
   const leader = parsed.vip ? (parsed.leader ? ` (led by ${parsed.leader})` : " (who led it? send: vip name)") : "";
-  return `${duplicate ? "↩️" : "✅"} ${parsed.label}${leader}: ${statusText}${note}`;
+  return `${mark} ${parsed.label}${leader}: ${statusText}${note}${after}`;
+}
+
+/**
+ * The exact message that would update a report, e.g. “fix penguin 2:45 ns”.
+ * Given the report the guide just tried to send, it repeats their own status.
+ */
+function fixExample(command, report = null) {
+  const said = report?.status === "ISSUE" ? String(report.note || "").slice(0, 60).trim() : String(report?.status || "").toLowerCase();
+  return `fix ${command} ${said || "ns"}`;
+}
+
+function alreadyReported(report, existing) {
+  const fix = fixExample(report.command, report);
+  return `⚠️ ${report.label} already has a report today from ${existing.who || "someone"}.\nTo update it, send fix + tour + time (if it has one) + the new status:\n${fix}`;
+}
+
+function whichOne(report, matches, tours) {
+  const options = matches.map((s) => {
+    const tour = resolveTour(s, tours);
+    return tour ? fixExample(commandFor(tour, submissionTime(s, tour))) : null;
+  }).filter(Boolean);
+  return `⚠️ ${report.label} has ${matches.length} reports today. Add the time so I fix the right one:\n${[...new Set(options)].join("\n")}`;
+}
+
+/**
+ * The report a new one would replace (or collide with): same tour name and
+ * time today. A "fix" with no time fixes the tour's only report, if it has one.
+ * VIP tours take one report per leader; orientation takes several.
+ */
+function findExisting(report, openToday, tours) {
+  if (report.orientation || !report.slotId) return { existing: null };
+  if (report.vip) {
+    if (!report.correction || !report.leader) return { existing: null };
+    const leader = report.leader.trim().toLowerCase();
+    const existing = openToday.find((s) => String(s.slotId) === String(report.slotId)
+      && String(s.leader || "").trim().toLowerCase() === leader);
+    return { existing: existing || null, adopt: Boolean(existing) && !report.time };
+  }
+  const key = `${normalizeTour(report.tourName)}|${timeKey(report.time)}`;
+  const existing = openToday.find((s) => submissionKey(s, tours) === key);
+  if (existing || !report.correction || report.time) return { existing: existing || null };
+  const name = normalizeTour(report.tourName);
+  const same = openToday.filter((s) => normalizeTour(resolveTour(s, tours)?.name || "") === name);
+  if (same.length === 1) return { existing: same[0], adopt: true };
+  if (same.length > 1) return { existing: null, ambiguous: same };
+  return { existing: null };
 }
 
 export default async function handler(request) {
@@ -198,7 +248,7 @@ export default async function handler(request) {
           if (slot) {
             report.slotId = slot.id;
             report.slot = Number.isInteger(slot.legacyIndex) ? slot.legacyIndex : null;
-            report.label = slot.label;
+            report.label = reportLabel(slot, report.time);
           }
         }
         placed.push({ slotId: report.slotId, slot: report.slot, leader: report.leader });
@@ -208,20 +258,33 @@ export default async function handler(request) {
     const confirmations = [];
     const today = chicagoToday();
     const openToday = [...(await getDay(today)).submissions];
+    const allTours = config.tours;
 
     for (let index = 0; index < reports.length; index += 1) {
       const report = reports[index];
-      // One report per tour per day. VIP tours and orientation take several, so they are exempt.
-      if (!report.vip && !report.orientation && report.slotId) {
-        const existing = openToday.find((s) => String(s.slotId) === String(report.slotId));
-        if (existing && !report.correction) {
-          confirmations.push(`⚠️ ${report.label} already has a report today from ${existing.who || "someone"}. To correct it, send “fix” and the full report.`);
-          continue;
+      // One report per tour + time per day. VIP tours and orientation take several.
+      const { existing, adopt, ambiguous } = findExisting(report, openToday, allTours);
+      if (ambiguous) {
+        confirmations.push(whichOne(report, ambiguous, allTours));
+        continue;
+      }
+      if (existing && !report.correction) {
+        confirmations.push(alreadyReported(report, existing));
+        continue;
+      }
+      if (existing && adopt) {
+        // "fix penguin ns" on the tour's only report keeps that report's time.
+        const tour = resolveTour(existing, allTours);
+        if (tour) {
+          report.slotId = tour.id;
+          report.slot = Number.isInteger(tour.legacyIndex) ? tour.legacyIndex : null;
+          report.time = typeof existing.time === "string" ? existing.time : timeKey(tour.time);
+          report.label = typeof existing.time === "string" ? reportLabel(tour, existing.time) : submissionLabel(existing, allTours);
         }
-        if (existing) {
-          await removeSubmission(today, existing.id, senderName);
-          openToday.splice(openToday.indexOf(existing), 1);
-        }
+      }
+      if (existing) {
+        await removeSubmission(today, existing.id, senderName);
+        openToday.splice(openToday.indexOf(existing), 1);
       }
       const result = await saveOneReport({
         parsed: report,
@@ -229,15 +292,16 @@ export default async function handler(request) {
         senderId,
         sourceId: reports.length > 1 ? `${baseSourceId}:${index}` : baseSourceId,
       });
-      openToday.push({ id: result.submission?.id, slotId: report.slotId, who: senderName });
-      confirmations.push(confirmationLine(report, result.duplicate));
+      openToday.push(result.submission || { slotId: report.slotId, time: report.time, leader: report.leader, who: senderName });
+      confirmations.push(confirmationLine(report, result.duplicate, existing ? (existing.who ? `${existing.who}'s report` : "the earlier report") : null));
     }
 
     if (parsed.kind === "batch" && parsed.errors.length > 0) {
       confirmations.push(`⚠️ Couldn't read ${parsed.errors.length} line${parsed.errors.length === 1 ? "" : "s"}. Send “help” for examples.`);
     }
 
-    confirmations.push(`Submitted by ${senderName}`);
+    // "Submitted by" only when something was actually saved.
+    if (confirmations.some((line) => /^[✅✏️↩]/u.test(line))) confirmations.push(`Submitted by ${senderName}`);
     const reply = await safePost(confirmations.join("\n"));
 
     return json({

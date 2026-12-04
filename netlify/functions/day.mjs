@@ -39,6 +39,8 @@ export default async function handler(request) {
         status,
         note: input.note,
         leader: input.leader,
+        // A supervisor entry on a "PENGUIN 4:15" group keeps its time.
+        ...(typeof input.time === "string" ? { time: input.time } : {}),
         who: input.who || (access ? "Supervisor entry" : "Online form"),
         source: access ? "shift-manual" : "web",
       });

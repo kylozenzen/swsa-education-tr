@@ -1,6 +1,6 @@
 import { getStore } from "@netlify/blobs";
 import { getTourConfig } from "./_store.mjs";
-import { normalizeOverride } from "./_slots.mjs";
+import { normalizeOverride, reportLabel } from "./_slots.mjs";
 
 // Roll-up logic shared by the scheduled cleanup function and the on-demand
 // run-cleanup endpoint. The underscore prefix keeps this file from being
@@ -112,7 +112,8 @@ async function buildDaySummary(db, date, tours, index) {
       if (tour) accountedFor.add(tour.id);
       else if (s.slotId) accountedFor.add(s.slotId);
       return {
-        tour: tour ? index.label(tour) : s.slotId || "Unknown tour",
+        // A report keeps the time the guide typed ("PENGUIN 4:15").
+        tour: tour ? (typeof s.time === "string" ? reportLabel(tour, s.time) : index.label(tour)) : s.slotId || "Unknown tour",
         status,
         note,
         who: String(s.who || "").trim(),

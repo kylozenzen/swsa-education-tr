@@ -96,10 +96,12 @@ function escapeRegex(value) {
 }
 
 function aliasRegex(alias) {
+  // "sea lion" and "sealion", "killer whale" and "killerwhale" are the same tour.
   let pattern = escapeRegex(alias.trim())
-    .replace(/SEA\\ LION/gi, "SEA\\s*LION")
-    .replace(/KILLER\\ WHALE/gi, "KILLER\\s*WHALE")
-    .replace(/\\ /g, "[\\s._-]+")
+    .replace(/SEA\s*LION/gi, "SEA\u0001LION")
+    .replace(/KILLER\s*WHALE/gi, "KILLER\u0001WHALE")
+    .replace(/\s+/g, "\\s+")
+    .replace(/\u0001/g, "\\s*")
     .replace(/:/g, "\\s*:\\s*");
 
   return new RegExp(`^${pattern}\\s*(?:A\\.?M\\.?|P\\.?M\\.?)?(?=\\s|$|[-—,;])`, "i");
@@ -133,9 +135,14 @@ export function nicknamesFor(slot) {
     .filter(Boolean);
 }
 
-/** "Any time" tours are filed by name alone; a typed time is ignored. */
-export function isAnyTime(slot) {
-  return Boolean(slot?.anyTime) && Boolean(String(slot?.time || "").trim());
+/**
+ * One spelling for a time, so "245", "2 45", "2:45 pm" and "2:45" are the same
+ * report and "11", "11:00" and "1100" are the same report. Empty when no time.
+ */
+export function timeKey(value) {
+  const match = String(value || "").match(/(\d{1,2})(?:\s*[:.]?\s*(\d{2}))?(?!\d)/);
+  if (!match) return "";
+  return `${Number(match[1])}:${match[2] || "00"}`;
 }
 
 function aliasesFor(slot) {
@@ -144,21 +151,16 @@ function aliasesFor(slot) {
   const times = timeVariants(slot.time);
   for (const name of names) {
     if (times.length) times.forEach((time) => aliases.add(`${name} ${time}`));
-    else aliases.add(name);
+    // Every tour also answers to its bare name: the name is the tour, and any
+    // time typed after it is read by matchTourAtStart.
+    aliases.add(name);
   }
   for (const alias of [...aliases]) {
     aliases.add(String(alias).replace(/\s*(?:A\.?M\.?|P\.?M\.?)\b/gi, "").trim());
-  }
-  if (isAnyTime(slot)) {
-    // The bare name (and nicknames) file this tour whatever time is typed.
-    names.forEach((name) => aliases.add(name));
-  } else if (slot.time) {
-    // A tour with a set time needs the time: "shark tank was wild" is chat, not
-    // SHARK 11. Untimed tours (Fam, UAE, VIP...) still match on the name.
-    const bare = new Set(names.map(normalizeTour));
-    for (const alias of [...aliases]) {
-      if (!/\d/.test(alias) && bare.has(normalizeTour(alias))) aliases.delete(alias);
-    }
+    // The name part of a built-in spelling ("SL 1:15" -> "SL", "KW 245" -> "KW")
+    // works with any time too.
+    const stem = String(alias).replace(/\s+\d[\d\s:.]*(?:A\.?M\.?|P\.?M\.?)?$/i, "").trim();
+    if (stem && stem !== alias && !/\d/.test(stem)) aliases.add(stem);
   }
   return [...aliases].filter(Boolean);
 }
@@ -196,27 +198,104 @@ export function tourFormRequest(raw) {
   return /^(?:tour\s*form|tour\s+report\s+form|report\s+form|private\s+tour\s+form)\s*[?.!]*$/i.test(cleanInput(raw));
 }
 
-// A time typed after an "any time" tour's name: "5", "5:00", "500", "5 pm", "at 5".
-const LOOSE_TIME = /^(?:@|at\s+)?\d{1,2}(?:\s*[:.]?\s*\d{2})?(?!\d)\s*(?:A\.?M\.?|P\.?M\.?)?(?=\s|$|[-—,;:.!])/i;
-// Without a time, an "any time" tour only files when a status or nothing
-// follows, so "beluga keepers said..." stays chat.
+// A time typed after a tour's name: "5", "5:00", "500", "5 pm", "5p", "at 5".
+const HOUR = String.raw`(?:1[0-2]|0?[1-9])`;
+const looseTime = (bareHourGuard = "") => new RegExp(
+  String.raw`^(?:@\s*|at\s+)?(?:${HOUR}\s*[:.]?\s*[0-5]\d(?!\d)|${HOUR}(?!\d)${bareHourGuard})(?:\s*[AP]\.?M\.?|[AP](?=\s|$))?(?=\s|$|[-—,;!.])`,
+  "i",
+);
+const LOOSE_TIME = looseTime();
+// On a tour with no set time (Fam, UAE...), a bare number followed by a count
+// ("fam 2 guests no show", "uae 10 min late") is part of the note, not a time.
+const COUNT_AFTER = String.raw`\s*(?:guests?|people|ppl|pax|persons?|kids?|adults?|children|members?|party|parties|groups?|families|of|min(?:ute)?s?|hrs?|hours?|more|x)\b`;
+const LOOSE_TIME_UNTIMED = looseTime(`(?!${COUNT_AFTER})`);
+// With no time typed, a tour that normally has times only files when a status
+// or nothing follows its name, so "beluga keepers said..." stays chat.
 const STATUS_START = /^(?:$|(?:APON|AOPN|A[-.\s]PON|NS|DNS|ISSUES?|NO[-\s]*SHOW|DID\s+NOT|DIDN['’]?T|NEVER\s+SHOWED|NOT\s+SOLD|UNSOLD|SOMETHING\s+HAPPENED|PROBLEM|ALL\s+(?:NORMAL|GOOD)|NORMAL|GOOD|FINE|OK(?:AY)?|NO\s+ISSUES?|OPERATIONAL\s+NORMAL|WENT\s+WELL)\b)/i;
 
+const trimLead = (value) => String(value || "").replace(/^\s*[:;,—-]\s*/, "").trim();
+
+/**
+ * The tour at the start of a message, plus the time typed after it.
+ * Every tour is its name plus any time (or none): "penguin 4:15" files under
+ * PENGUIN even when 4:15 is not in the catalog, and "fam 9:30" keeps 9:30.
+ */
 function matchTourAtStart(body, slots) {
   const cleaned = cleanInput(body);
   for (const record of buildAliasRecords(slots)) {
     const match = cleaned.match(record.regex);
-    if (match) {
-      let remainder = cleaned.slice(match[0].length).replace(/^\s*[:;,—-]\s*/, "").trim();
-      if (isAnyTime(record.slot) && !/\d/.test(record.alias)) {
-        const time = remainder.match(LOOSE_TIME);
-        if (time) remainder = remainder.slice(time[0].length).replace(/^\s*[:;,—-]\s*/, "").trim();
-        else if (!STATUS_START.test(remainder)) continue;
+    if (!match) continue;
+    let remainder = trimLead(cleaned.slice(match[0].length));
+    const slotTime = String(record.slot.time || "").trim();
+    let time = "";
+    if (slotTime && /\d/.test(record.alias)) {
+      // "shark 11 30" is 11:30, not SHARK 11 with a note of "30".
+      if (/^\d/.test(remainder)) continue;
+      time = timeKey(slotTime);
+    } else {
+      const typed = remainder.match(slotTime ? LOOSE_TIME : LOOSE_TIME_UNTIMED);
+      if (typed) {
+        time = timeKey(typed[0]);
+        remainder = trimLead(remainder.slice(typed[0].length));
+      } else if (slotTime && !STATUS_START.test(remainder)) {
+        continue;
       }
-      return { slot: record.slot, alias: record.alias, remainder };
     }
+    return { slot: record.slot, alias: record.alias, remainder, time };
   }
   return null;
+}
+
+const sameName = (a, b) => normalizeTour(a?.name || "") === normalizeTour(b?.name || "");
+
+/** The catalog row for a typed time, when the tour has one; else the tour matched. */
+function rowForTime(slot, time, slots) {
+  if (!time) return slot;
+  return runtimeSlots(slots).find((row) => sameName(row, slot) && timeKey(row.time) === time) || slot;
+}
+
+/**
+ * How a report reads: the catalog label when the time is the catalog's own
+ * ("PIP 10:30AM"), else the tour name plus the time typed ("PENGUIN 4:15"),
+ * or the name alone when no time was given.
+ */
+export function reportLabel(tour, time) {
+  const base = tourLabel(tour);
+  const own = String(tour?.time || "").trim();
+  const key = timeKey(time);
+  if (!own) return key ? `${base} ${key}` : base;
+  if (key && key === timeKey(own)) return base;
+  const name = String(tour?.name || base).trim();
+  return key ? `${name} ${key}` : name;
+}
+
+/** What a guide types to name this tour: "penguin 2:45", "fam", "uae non op". */
+export function commandFor(tour, time) {
+  const name = String(tour?.name || tourLabel(tour)).trim().toLowerCase();
+  const key = timeKey(time);
+  return key ? `${name} ${key}` : name;
+}
+
+/** The time a submission is for. Older reports carry none and use their row's. */
+export function submissionTime(submission, tour) {
+  return typeof submission?.time === "string" ? submission.time : String(tour?.time || "");
+}
+
+export function submissionLabel(submission, tours = DEFAULT_TOURS) {
+  const tour = resolveTour(submission, tours);
+  if (!tour) return String(submission?.slotId || "Unknown tour");
+  return typeof submission?.time === "string" ? reportLabel(tour, submission.time) : tourLabel(tour);
+}
+
+/** One report per tour name + time per day. */
+export function reportKey(tour, time) {
+  return `${normalizeTour(tour?.name || "")}|${timeKey(time)}`;
+}
+
+export function submissionKey(submission, tours = DEFAULT_TOURS) {
+  const tour = resolveTour(submission, tours);
+  if (!tour) return `id:${submission?.slotId || ""}|${timeKey(submission?.time)}`;
+  return reportKey(tour, submissionTime(submission, tour));
 }
 
 // --- VIP leader ---------------------------------------------------------------
@@ -413,15 +492,32 @@ export function parseReportCommand(text, slots = DEFAULT_TOURS) {
   const body = stripCommand(correction ? raw.replace(/^fix\b\s*/i, "") : raw);
   const tourMatch = matchTourAtStart(body, slots);
   if (!tourMatch) {
+    // A "fix" that names no tour we know still gets an answer, so a correction
+    // is never silently dropped. "fix the radio" (no time, no status) is chat.
+    if (correction && (/\d/.test(body) || STATUS_START.test(body.replace(/^\S+\s*/, "")))) {
+      return { kind: "error", message: `I couldn't find that tour. To update a report, send: fix + tour name + time (if it has one) + the new status — e.g. “fix ${exampleCommand(slots)} ns”.` };
+    }
     if (!looksLikeReportAttempt(raw, slots)) return { kind: "ignore" };
-    return { kind: "error", message: `I couldn't match “${raw.slice(0, 60)}”. Send “help” for examples.` };
+    return { kind: "error", message: `I couldn't match “${raw.slice(0, 60)}”. Start with the tour name, then the time — e.g. “${exampleCommand(slots)}”. Send “help” for more.` };
   }
 
   const vip = isVipTour(tourMatch.slot);
-  const { leader, rest } = vip ? extractLeader(tourMatch.remainder) : { leader: "", rest: tourMatch.remainder };
+  let time = tourMatch.time;
+  let { leader, rest } = vip ? extractLeader(tourMatch.remainder) : { leader: "", rest: tourMatch.remainder };
+  if (vip && !time) {
+    // "vip sarah 12:30" — the time can come after the leader too.
+    const typed = rest.match(LOOSE_TIME_UNTIMED);
+    if (typed) {
+      time = timeKey(typed[0]);
+      rest = trimLead(rest.slice(typed[0].length));
+    }
+  }
+  const slot = rowForTime(tourMatch.slot, time, slots);
+  const label = reportLabel(slot, time);
+  const command = `${correction ? "fix " : ""}${commandFor(slot, time)}${vip && leader ? ` ${leader.toLowerCase()}` : ""}`;
   const parsedStatus = matchStatus(rest);
   if (parsedStatus.status === "UNCLEAR") {
-    return { kind: "error", message: "I couldn't tell the status. Was that NS, DNS, an issue, or all normal? Send it again with one of those." };
+    return { kind: "error", message: `I couldn't tell the status for ${label}. Send it again with APON, NS, DNS, or what happened — e.g. “${command} ns”.` };
   }
   if (!VALID_STATUSES.has(parsedStatus.status)) {
     return { kind: "error", message: "Use APON, NS, DNS, or describe what happened." };
@@ -430,17 +526,19 @@ export function parseReportCommand(text, slots = DEFAULT_TOURS) {
     return { kind: "error", message: "That note looks like random letters. Please retype it." };
   }
   if (parsedStatus.status === "ISSUE" && !parsedStatus.note) {
-    return { kind: "error", message: "Add a short note after ISSUE so the shift lead knows what happened." };
+    return { kind: "error", message: `Add a short note after ISSUE so the shift lead knows what happened — e.g. “${command} issue guest got sick”.` };
   }
 
-  const slot = tourMatch.slot;
   return {
     kind: "report",
     slotId: slot.id,
     slot: Number.isInteger(slot.legacyIndex) ? slot.legacyIndex : null,
     status: parsedStatus.status,
     note: parsedStatus.note,
-    label: slot.label,
+    label,
+    time,
+    tourName: String(slot.name || slot.label || ""),
+    command: commandFor(slot, time),
     ...(correction ? { correction: true } : {}),
     ...(vip ? {
       vip: true,
@@ -543,15 +641,33 @@ export function parseReportMessage(text, slots = DEFAULT_TOURS) {
   return { kind: "batch", reports, errors };
 }
 
+/** A real tour + time from the catalog for example messages ("penguin 2:45"). */
+function exampleCommand(slots, skip = 0) {
+  const timed = runtimeSlots(slots).filter((slot) => String(slot.time || "").trim() && !isVipTour(slot) && !isOrientationTour(slot));
+  const seen = new Set();
+  const distinct = timed.filter((slot) => {
+    const key = normalizeTour(slot.name);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  const slot = distinct[skip] || distinct[0];
+  return slot ? commandFor(slot, slot.time) : "penguin 2:45";
+}
+
 export function commandHelp(slots = DEFAULT_TOURS) {
-  const examples = runtimeSlots(slots).slice(0, 3).map((slot) => slot.label.toLowerCase());
+  const untimed = runtimeSlots(slots).find((slot) => !String(slot.time || "").trim() && !isVipTour(slot) && !isOrientationTour(slot));
+  const first = exampleCommand(slots);
   return [
-    "Send your tour and time:",
+    "Send the tour and time — any time works:",
     "",
-    ...(examples.length ? examples : ["penguin 245", "sea lion 1:15", "killer whale 245"]),
+    first,
+    `${exampleCommand(slots, 1)} ns`,
+    ...(untimed ? [`${commandFor(untimed, "")}   (no time? just the tour name)`] : []),
     "",
-    "Add NS or DNS when needed, or describe what happened.",
-    "No status = APON.",
+    "Nothing after it = APON. Add NS or DNS, or describe what happened.",
+    "Need to change a report? Send fix + tour + time + the new status:",
+    `fix ${first} ns`,
     ...(runtimeSlots(slots).some(isOrientationTour) ? ["Orientation: start with “orientation”, then write the day — times and all."] : []),
     ...(runtimeSlots(slots).some(isVipTour) ? ["VIP: add who led it — vip sarah, or vip (sarah jones)."] : []),
     "You can send several reports, one per line.",
@@ -608,6 +724,16 @@ export function resolveTour(submission, tours = DEFAULT_TOURS) {
 }
 
 /**
+ * A report for a time the catalog row doesn't carry ("PENGUIN 4:15" filed on the
+ * PENGUIN 2:45 row) is its own group: "<row id>@4:15". Mirrored in shift.html.
+ */
+export function groupKeyFor(submission, tour) {
+  const own = timeKey(tour?.time);
+  const key = typeof submission?.time === "string" ? timeKey(submission.time) : own;
+  return key === own ? String(tour.id) : `${tour.id}@${key || "none"}`;
+}
+
+/**
  * One group per tour, in submission order. A guide's report and a later
  * supervisor entry belong to the same tour, not to two unrelated reports.
  */
@@ -618,11 +744,11 @@ export function groupSubmissions(submissions, tours = DEFAULT_TOURS) {
     const tour = resolveTour(submission, tours);
     const slot = submission?.slot;
     const key = tour
-      ? String(tour.id)
+      ? groupKeyFor(submission, tour)
       : (submission?.slotId ? String(submission.slotId) : (slot !== null && slot !== undefined && slot !== "" ? String(slot) : "unknown"));
     let group = byKey.get(key);
     if (!group) {
-      group = { key, tour: tour || null, label: tour ? tourLabel(tour) : String(submission?.slotId || "Unknown tour"), entries: [] };
+      group = { key, tour: tour || null, label: tour ? submissionLabel(submission, tours) : String(submission?.slotId || "Unknown tour"), entries: [] };
       byKey.set(key, group);
       groups.push(group);
     }
