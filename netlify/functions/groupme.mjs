@@ -1,7 +1,7 @@
 import { addSubmission, chicagoToday, claimCooldown, getDay, getTourConfig, removeSubmission } from "./_store.mjs";
 import { commandFor, commandHelp, isVipTour, normalizeTour, parseReportMessage, pickVipSlot, reportLabel, resolveTour, submissionKey, submissionLabel, submissionTime, timeKey, tourFormRequest } from "./_slots.mjs";
 
-const VERSION = "groupme-v15-2026-12-04-listed-times";
+const VERSION = "groupme-v16-2026-12-21-name-only";
 const json = (data, status = 200) => Response.json(data, {
   status,
   headers: { "cache-control": "no-store" },
@@ -60,7 +60,7 @@ function welcomeMessage() {
   return [
     "👋 Education Bot is connected.",
     "",
-    "Just send your tour and its listed time. Tours with no listed time: just the name.",
+    "Just send your tour. Add the time if it runs more than once a day.",
     "Nothing after it = APON. To change a report: fix + tour + time + new status.",
     "Send “help” for examples.",
   ].join("\n");
@@ -114,6 +114,11 @@ function fixExample(command, report = null) {
 
 function alreadyReported(report, existing) {
   const fix = fixExample(report.command, report);
+  if (report.listed && !report.time) {
+    const said = fix.slice(`fix ${report.command} `.length);
+    const example = `${report.command} ${timeKey(report.listed[0])} ${said}`;
+    return `⚠️ ${report.label} already has a report without a time today from ${existing.who || "someone"}.\nIf yours is a different tour, add the time (${report.listed.join(", ")}):\n${example}\nTo change the earlier report instead, send:\n${fix}`;
+  }
   return `⚠️ ${report.label} already has a report today from ${existing.who || "someone"}.\nTo update it, send fix + tour + time (if it has one) + the new status:\n${fix}`;
 }
 

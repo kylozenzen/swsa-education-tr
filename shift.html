@@ -129,12 +129,6 @@ button.chip:hover{filter:brightness(.97)}
 .timeChip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--rule);border-radius:999px;padding:3px 4px 3px 10px;font-weight:600}
 .timeAdd{display:flex;gap:8px;align-items:center;margin-top:6px}
 .timeAdd input{flex:1;max-width:260px}
-.tourOpts{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:10px}
-.anyTime{display:inline-flex;align-items:center;gap:6px;font:500 13px system-ui;text-transform:none;letter-spacing:normal;color:inherit;margin:0;cursor:pointer}
-.nickLbl{font:12px system-ui;color:var(--slate);min-width:70px}
-.anyTime input{width:auto;margin:0}
-.spellings{margin-top:8px;font-size:13px}.spellings summary{cursor:pointer;color:var(--slate)}
-.spellings .timesRow{margin:6px 0 0}.spellings .timeChip{font-weight:500}
 .badge{font-weight:700;font-size:11px;padding:3px 8px;border-radius:999px;background:var(--tealSoft);color:var(--teal);white-space:nowrap}
 .badge.ISSUE{background:var(--coralSoft);color:var(--coral)}
 .badge.NS{background:var(--amberSoft);color:var(--amber)}
@@ -192,14 +186,37 @@ button.chip:hover{filter:brightness(.97)}
 .tabs{display:none}
 .admin{display:none;margin-bottom:16px}.admin.open{display:block}
 .adminGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.adminItem{padding:11px 0;border-bottom:1px solid var(--rule)}
-.adminSummary{display:flex;align-items:center;gap:8px}.adminSummary span{flex:1}
-.editFields{display:none;grid-template-columns:1fr 1fr;gap:10px;padding-top:12px}
-.adminItem.editing .editFields{display:grid}
-.aliases{grid-column:1/-1}
 .adminHead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
 .adminHead strong{font-size:16px}
 .adminSection{border-top:1px solid var(--rule);margin-top:20px;padding-top:18px}
+.aTabs{display:flex;gap:4px;border-bottom:1px solid var(--rule);margin-bottom:14px}
+.aTabs button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--slate);padding:10px 12px}
+.aTabs button.active{color:var(--ink);border-bottom-color:var(--ocean)}
+.teIntro{margin:0 0 14px;max-width:65ch}
+.tourBar{display:flex;gap:10px;margin-bottom:12px}.tourBar input{flex:1;max-width:360px}.tourBar button{white-space:nowrap}
+.tourCount{margin:0 0 6px}
+.tourMsg{display:none}.tourMsg.show{display:flex;align-items:center;gap:12px;background:var(--tealSoft);color:var(--ink);border-radius:6px;padding:10px 12px;margin-bottom:12px;font-weight:600}.tourMsg.bad{background:var(--coralSoft)}
+.tourRow{border-top:1px solid var(--rule)}.tourRow:last-child{border-bottom:1px solid var(--rule)}
+.tourRow.open{border:1px solid var(--ocean);border-radius:8px;margin:10px 0;overflow:hidden}
+.tourRowHead{display:grid;grid-template-columns:minmax(150px,220px) 1fr auto;gap:12px;align-items:center;width:100%;text-align:left;background:none;border:0;border-radius:0;color:var(--ink);padding:13px 10px;font:15px/1.4 system-ui,"Segoe UI",sans-serif}
+.tourRowHead:hover,.tourRow.open .tourRowHead{background:var(--oceanSoft)}
+.trName{font-weight:700}.trWhen{color:var(--slate)}.trGo{color:var(--ocean);font-weight:700}
+.teTitle{font-weight:700;padding:13px 16px;background:var(--oceanSoft)}
+#inactiveWrap{margin-top:20px}#inactiveWrap summary,.teMore summary{cursor:pointer;font-weight:600;padding:8px 0}
+.tourEdit{padding:16px;max-width:640px}
+.tourEdit label,.tourEdit legend,#addPanel label{font:600 15px/1.4 system-ui,"Segoe UI",sans-serif;text-transform:none;letter-spacing:normal;color:var(--ink);padding:0}
+.teField{border:0;padding:0;margin:0 0 20px;min-width:0}.tourEdit legend{margin-bottom:8px}.opt{font-weight:400;color:var(--slate)}
+.tourEdit .tePick{display:flex;gap:10px;align-items:flex-start;padding:11px 12px;border:1px solid var(--rule);border-radius:6px;margin-bottom:8px;cursor:pointer;font-weight:400}
+.tePick:has(input:checked){border-color:var(--ocean);background:var(--oceanSoft)}
+.tePick input{width:18px;height:18px;margin:2px 0 0;flex:none}.tePick b,.tePick small{display:block}.tePick small{font-size:13px;color:var(--slate)}
+.tePast{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}
+.tourEdit .timeChip button,.tePast button{min-width:32px;min-height:32px}.tourEdit .timeChip button{border:0;background:none}
+.teMore{margin-bottom:16px}
+.tePreview{background:var(--paper);border-radius:6px;padding:12px 14px;margin-bottom:16px}.tePreview div{margin-top:5px}.tePreview code{background:#fff;border:1px solid var(--rule);border-radius:4px;padding:2px 6px;margin-right:6px}
+.teNote{margin:0 0 16px}.teError{background:var(--coralSoft);color:var(--coral);font-weight:600;border-radius:6px;padding:10px 12px;margin:0 0 14px}.teError[hidden]{display:none}
+.teActions{display:flex;flex-wrap:wrap;gap:10px}#teStop{margin-left:auto}
+.teStopBox{border-top:1px solid var(--rule);margin-top:16px;padding-top:4px}
+.tourEdit :focus-visible,.tourRowHead:focus-visible,.aTabs button:focus-visible{outline:2px solid var(--ocean);outline-offset:-2px}
 #sheet{display:none}
 
 @media(max-width:860px){
@@ -214,7 +231,9 @@ button.chip:hover{filter:brightness(.97)}
   .pane[hidden]{display:none}
   .card{padding:12px}.question{padding:10px 8px}
   .question label{flex-wrap:wrap}.qHint{margin-left:31px;width:100%;text-align:left}
-  .adminGrid,.editFields{grid-template-columns:1fr}.aliases{grid-column:auto}
+  .adminGrid{grid-template-columns:1fr}
+  .tourRowHead{grid-template-columns:1fr auto;gap:2px 12px}.trWhen{grid-row:2;grid-column:1/-1}
+  #teStop{margin-left:0}
   .entryAct{grid-template-columns:1fr 1fr}.entryAct .what{grid-column:1/-1}
   .dayEdit,.dayEdit.vip{grid-template-columns:1fr 1fr}.dayEdit input,.dayEdit button{grid-column:1/-1}
 }
@@ -248,19 +267,31 @@ button.chip:hover{filter:brightness(.97)}
 </div>
 <div class="summary" id="summary"></div>
 <div class="card admin" id="admin">
-  <div class="adminHead"><div><strong>Supervisor admin</strong><div class="muted">Add a report or maintain the year-round Tour Catalog</div></div><button class="ghost small" id="closeAdmin">Close</button></div>
-  <div id="login"><label>Admin password</label><div class="adminGrid"><input type="password" id="pw" autocomplete="current-password"><button id="unlock">Unlock</button></div><span class="status" id="loginStatus"></span></div>
+  <div class="adminHead"><div><strong>Supervisor tools</strong><div class="muted">Edit the tour list, or add a report someone missed</div></div><button class="ghost small" id="closeAdmin">Close</button></div>
+  <div id="login"><label for="pw">Supervisor password</label><div class="adminGrid"><input type="password" id="pw" autocomplete="current-password"><button id="unlock">Unlock</button></div><span class="status" id="loginStatus"></span></div>
   <div id="panel" hidden>
-    <div class="adminGrid"><div><label for="supName">Your name (supervisor)</label><input id="supName" placeholder="Shown on corrections you make"></div></div><p class="muted">Recorded on any line you correct, so the original report and who changed it both stay on the record.</p>
-    <h2 style="margin-top:20px">Add a submitted report</h2><div class="adminGrid"><div><label>Tour</label><select id="manualTour"></select></div><div><label>Status</label><select id="manualStatus"><option value="APON">All normal (APON)</option><option value="NS">No show (NS)</option><option value="DNS">Did not sell (DNS)</option><option value="ISSUE">Something happened</option></select></div><div><label>Guide / reporter name</label><input id="manualWho" placeholder="Guide name"></div><div id="manualLeaderWrap" hidden><label>Who led it (VIP)</label><input id="manualLeader" placeholder="Leader name"></div><div><label>Note</label><input id="manualNote" placeholder="Optional unless something happened"></div></div><p class="muted">Adds a supervisor-submitted report for the selected date. The catalog does not determine which tours operated that day.</p><button id="addReport">Add report</button><span class="status" id="manualStatusMsg"></span>
-    <div class="adminSection"><h2>Year-round Tour Catalog</h2><p class="muted">The bot uses these names, times, and nicknames to recognize reports. Each tour appears once. Add or remove its times on the card. Nicknames work with every time. Turn on “Any time” when a tour moves around and the bot should file it on the name alone. Archive a tour only when the bot should stop recognizing it.</p><div class="adminGrid"><div><label>Tour name</label><input id="tourName" placeholder="Dolphin Tour"></div><div><label>Times available</label><input id="tourTimes" placeholder="10:30 AM, 1:15 PM"></div></div><p class="muted">Separate multiple times with commas. Leave blank for no fixed time. Add more times later from the tour's card.</p><button id="addTour">Add tour</button><span class="status" id="adminStatus"></span><h2 style="margin-top:20px">Catalog tours</h2><div id="active"></div><div id="inactiveWrap" hidden><h2 style="margin-top:20px">Archived tours</h2><div id="inactive"></div></div></div>
+    <div class="aTabs" role="tablist"><button type="button" role="tab" data-atab="tours" class="active" aria-selected="true">Edit tours</button><button type="button" role="tab" data-atab="add" aria-selected="false">Add a report</button></div>
+    <div id="toursPanel">
+      <p class="teIntro">These are the tours guides can report in GroupMe. Update the list when a tour or its times change.</p>
+      <div class="tourBar"><input id="tourSearch" type="search" placeholder="Find a tour" aria-label="Find a tour"><button type="button" id="newTourBtn">Add a tour</button></div>
+      <div id="adminStatus" class="tourMsg" role="status"></div>
+      <div id="newTour"></div>
+      <div class="muted tourCount" id="activeCount"></div>
+      <div id="active"></div>
+      <details id="inactiveWrap" hidden><summary>Not in use (<span id="inactiveCount"></span>)</summary><div id="inactive"></div></details>
+    </div>
+    <div id="addPanel" hidden>
+      <p class="teIntro">Use this when a tour ran but nobody reported it. It goes on the date you have open.</p>
+      <div class="adminGrid"><div><label for="manualTour">Tour</label><select id="manualTour"></select></div><div><label for="manualStatus">What happened?</label><select id="manualStatus"><option value="APON">All normal (APON)</option><option value="NS">No show (NS)</option><option value="DNS">Did not sell (DNS)</option><option value="ISSUE">Something happened</option></select></div><div><label for="manualWho">Guide name</label><input id="manualWho" placeholder="Guide name"></div><div id="manualLeaderWrap" hidden><label for="manualLeader">Who led it (VIP)</label><input id="manualLeader" placeholder="Leader name"></div><div><label for="manualNote">Note</label><input id="manualNote" placeholder="Optional unless something happened"></div></div><div style="margin-top:14px"><button id="addReport">Add report</button><span class="status" id="manualStatusMsg"></span></div>
+    </div>
+    <div class="adminSection"><div class="adminGrid"><div><label for="supName">Your name</label><input id="supName" placeholder="Shown on report corrections you make"></div></div></div>
   </div>
 </div>
 <div class="tabs" role="tablist"><button class="tab active" data-tab="reports">Reports</button><button class="tab" data-tab="questions">Questions</button></div>
 <main class="workspace">
   <section class="pane" id="reportsPane">
     <div class="paneHead"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2>Tour reports</h2><button class="issuesOnly" id="issuesOnly" aria-pressed="false" title="Hide tours that ran normally"><span class="sw"></span>Issues only</button></div><span class="count" id="reportCount"></span></div>
-    <div class="scroller"><div id="removedBar"></div><div id="filterNote"></div><div class="reports" id="reports"></div><p class="muted" style="margin-top:12px">APON: all present / operational normal · NS: no show · DNS: did not sell</p><p class="addHint">Tour ran but nobody reported it? <button id="openAdd">Add a report</button> under Manage tours.</p></div>
+    <div class="scroller"><div id="removedBar"></div><div id="filterNote"></div><div class="reports" id="reports"></div><p class="muted" style="margin-top:12px">APON: all present / operational normal · NS: no show · DNS: did not sell</p><p class="addHint">Tour ran but nobody reported it? <button id="openAdd">Add a report</button> for them.</p></div>
   </section>
   <section class="pane" id="questionsPane" hidden>
     <div class="paneHead"><h2>Shift questions</h2><span class="count" id="qCount"></span></div>
@@ -493,29 +524,102 @@ function sheet(){const narr=N.map((q,i)=>`<tr><td class="k">${esc(q)}</td><td>${
 function closeAdmin(){$("#admin").classList.remove("open")}
 async function unlock(){const s=$("#loginStatus");try{const v=$("#pw").value,r=await fetch("/.netlify/functions/tours",{method:"POST",headers:{"content-type":"application/json","x-admin-password":v},body:"{}"}),d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Incorrect password");pw=v;$("#login").hidden=true;$("#panel").hidden=false;s.textContent="";renderAdmin()}catch(e){s.className="status bad";s.textContent=e.message}}
 function refreshManualTours(){const sel=$("#manualTour"),current=sel.value,options=tours.filter(t=>t.active!==false&&t.reportable!==false);sel.innerHTML=options.map(t=>`<option value="${esc(t.id)}">${esc(label(t))}</option>`).join("");if(options.some(t=>t.id===current))sel.value=current;const sync=()=>$("#manualLeaderWrap").hidden=!isVip(tours.find(t=>t.id===sel.value));sel.onchange=sync;sync()}
-// The catalog shows one card per tour name. Each time is a chip, so adding or
-// removing a time changes that one row and never creates a second tour.
+/* ---------- Edit tours ----------
+   One row per tour. Editing works on a draft: nothing reaches the bot until
+   Save. A tour's times are separate rows underneath, so turning a time off keeps
+   its row (inactive) and past reports still find their name. */
 const tourKey=t=>String(t?.name||"").trim().toUpperCase();
-function tourGroups(){const by=new Map();tours.forEach(t=>{const k=tourKey(t);if(!by.has(k))by.set(k,{key:k,name:t.name,rows:[]});by.get(k).rows.push(t)});return[...by.values()]}
+function tourGroups(list=tours){const by=new Map();list.forEach(t=>{const k=tourKey(t);if(!by.has(k))by.set(k,{key:k,name:t.name,rows:[]});by.get(k).rows.push(t)});return[...by.values()].sort((a,b)=>a.name.localeCompare(b.name,undefined,{sensitivity:"base"}))}
 const liveRows=g=>g.rows.filter(t=>t.active!==false);
-function adminGroupCard(g){const on=liveRows(g),chips=on.map(t=>`<span class="timeChip">${esc(t.time||"no time")}<button class="ghost tiny" data-drop="${esc(t.id)}" title="Stop recognising this time" aria-label="Remove ${esc(label(t))}">✕</button></span>`).join("");return `<div class="adminItem" data-group="${esc(g.key)}"><div class="adminSummary"><span><strong>${esc(g.name)}</strong> <small class="muted">· ${on.length} time${on.length===1?"":"s"}</small></span><button class="ghost small" data-gedit>Rename</button><button class="${on.length?"danger":"ghost"} small" data-gtoggle>${on.length?"Archive":"Restore"}</button></div><div class="timesRow">${chips||'<span class="muted">No times yet. Add one below.</span>'}</div><div class="timeAdd"><input data-newtime placeholder="Add a time, e.g. 4:15 PM" aria-label="New time for ${esc(g.name)}"><button class="ghost small" data-addtime>Add time</button></div>${groupOpts(g)}<div class="editFields"><div><label>Tour name (applies to every time)</label><input data-gname value="${esc(g.name)}"></div><button data-gsave>Save name</button></div></div>`}
-// Nicknames apply to every time of a tour. "Any time" files a report on the
-// tour's name alone and ignores whatever time the guide typed.
+const hasTime=t=>Boolean(String(t.time||"").trim());
 const nicksOf=g=>[...new Set(g.rows.flatMap(t=>Array.isArray(t.nicknames)?t.nicknames:[]))];
-const spellingsOf=g=>{const seen=new Map();g.rows.forEach(t=>(t.aliases||[]).forEach(a=>{const k=a.toUpperCase();if(!seen.has(k))seen.set(k,a)}));return[...seen.values()]};
-const timed=g=>g.rows.some(t=>String(t.time||"").trim());
-function groupOpts(g){const any=g.rows.some(t=>t.anyTime),sp=spellingsOf(g);return `<div class="timeAdd"><span class="nickLbl">Nicknames</span><input data-nicks value="${esc(nicksOf(g).join(", "))}" placeholder="Nicknames, e.g. SL, Sea Lions" aria-label="Nicknames for ${esc(g.name)}"><button class="ghost small" data-savenicks>Save nicknames</button></div>${timed(g)?`<div class="tourOpts"><label class="anyTime" title="Reports file under this tour whatever time the guide types"><input type="checkbox" data-anytime ${any?"checked":""}> Any time — ignore the time typed</label></div>`:""}${sp.length?`<details class="spellings"><summary>Built-in spellings (${sp.length})</summary><div class="timesRow">${sp.map(a=>`<span class="timeChip">${esc(a)}<button class="ghost tiny" data-dropalias="${esc(a)}" title="Stop recognising this spelling" aria-label="Remove ${esc(a)}">✕</button></span>`).join("")}</div></details>`:""}`}
-async function saveNicks(g,card){if(!g)return;const list=[...new Set(card.querySelector("[data-nicks]").value.split(",").map(x=>x.trim()).filter(Boolean))];g.rows.forEach(t=>t.nicknames=list);await saveTours(list.length?"nicknames saved":"nicknames cleared")}
-async function dropAlias(g,alias){if(!g)return;const k=alias.toUpperCase();g.rows.forEach(t=>t.aliases=(t.aliases||[]).filter(a=>a.toUpperCase()!==k));await saveTours("spelling removed")}
-function renderAdmin(){const gs=tourGroups(),on=gs.filter(g=>liveRows(g).length),off=gs.filter(g=>!liveRows(g).length);$("#active").innerHTML=on.map(adminGroupCard).join("");$("#inactive").innerHTML=off.map(adminGroupCard).join("");$("#inactiveWrap").hidden=!off.length;wireAdmin();refreshManualTours()}
-function wireAdmin(){document.querySelectorAll("[data-group]").forEach(card=>{const find=()=>tourGroups().find(x=>x.key===card.dataset.group);card.querySelector("[data-gedit]").onclick=()=>card.classList.toggle("editing");card.querySelector("[data-gtoggle]").onclick=()=>toggleGroup(find());card.querySelector("[data-gsave]").onclick=()=>renameGroup(find(),card);card.querySelector("[data-addtime]").onclick=()=>addTime(find(),card);card.querySelectorAll("[data-drop]").forEach(b=>b.onclick=()=>dropTime(b.dataset.drop));card.querySelector("[data-savenicks]").onclick=()=>saveNicks(find(),card);const any=card.querySelector("[data-anytime]");if(any)any.onchange=()=>setAnyTime(find(),any.checked);card.querySelectorAll("[data-dropalias]").forEach(b=>b.onclick=()=>dropAlias(find(),b.dataset.dropalias))})}
-async function saveTours(msg){const s=$("#adminStatus");try{s.className="status";s.textContent="saving…";const r=await fetch("/.netlify/functions/tours",{method:"PUT",headers:{"content-type":"application/json","x-admin-password":pw},body:JSON.stringify({tours})}),d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Could not save");tours=d.tours||tours;s.className="status good";s.textContent=msg;renderAdmin();renderReports()}catch(e){s.className="status bad";s.textContent=e.message}}
-async function toggleGroup(g){if(!g)return;const on=liveRows(g).length>0;g.rows.forEach(t=>t.active=!on);await saveTours(on?"tour archived":"tour restored")}
-async function dropTime(id){const t=tours.find(x=>x.id===id);if(!t)return;t.active=false;await saveTours("time removed")}
-async function setAnyTime(g,on){if(!g)return;g.rows.forEach(t=>t.anyTime=on);await saveTours(on?`${g.name}: any time on`:`${g.name}: time required`)}
-async function addTime(g,card){const s=$("#adminStatus"),time=card.querySelector("[data-newtime]").value.trim();if(!g||!time){s.className="status bad";s.textContent="Type a time first";return}const norm=x=>String(x||"").replace(/\s+/g,"").toUpperCase();const same=g.rows.find(t=>norm(t.time)===norm(time));if(same&&same.active!==false){s.className="status bad";s.textContent=`${g.name} ${time} is already on this tour`;return}if(same){same.active=true;same.label=`${g.name} ${time}`}else tours.push({name:g.name,time,label:`${g.name} ${time}`,aliases:[],nicknames:nicksOf(g),anyTime:g.rows.some(t=>t.anyTime),active:true,reportable:true});await saveTours("time added")}
-async function renameGroup(g,card){const s=$("#adminStatus"),name=card.querySelector("[data-gname]").value.trim();if(!g)return;if(!name){s.className="status bad";s.textContent="Tour name is required";return}g.rows.forEach(t=>{t.name=name;t.label=`${name}${t.time?" "+t.time:""}`});await saveTours("tour renamed")}
-async function addTour(){const k=x=>String(x).toLowerCase().replace(/\s+/g,"").replace(/(am|pm)$/,"");const n=$("#tourName").value.trim(),raw=$("#tourTimes").value.trim(),s=$("#adminStatus");if(!n){s.className="status bad";s.textContent="Add a tour name first";return}const times=raw?raw.split(",").map(x=>x.trim()).filter(Boolean):[""];for(const time of times){const l=`${n}${time?" "+time:""}`.trim();if(tours.some(t=>t.active!==false&&k(label(t))===k(l))){s.className="status bad";s.textContent=`${l} is already active`;return}tours.push({name:n,time,label:l,aliases:[],active:true,reportable:true})}$("#tourName").value="";$("#tourTimes").value="";await saveTours(times.length>1?`${times.length} times added`:"tour added")}
+// The bot reads "11", "11:00" and "11:00 AM" as the same time, so this list does too.
+const clockKey=v=>{const m=String(v||"").match(/(\d{1,2})(?:\s*[:.]?\s*(\d{2}))?(?!\d)/);return m?`${Number(m[1])}:${m[2]||"00"}`:""};
+const clockOrder=v=>{const[h,m]=clockKey(v).split(":").map(Number);return(h<8?h+12:h)*60+m};
+const uniqueTimes=list=>{const seen=new Map();list.forEach(v=>{const k=clockKey(v);if(k&&!seen.has(k))seen.set(k,String(v).trim())});return[...seen.values()].sort((a,b)=>clockOrder(a)-clockOrder(b))};
+function readTime(v){const m=String(v).trim().match(/^(\d{1,2})(?:\s*[:.]?\s*(\d{2}))?\s*(?:([ap])\.?m?\.?)?$/i);if(!m)return null;const h=Number(m[1]),n=m[2]||"00";return h<1||h>12||Number(n)>59?null:`${h}:${n}${m[3]?` ${m[3].toUpperCase()}M`:""}`}
+// "KW 2:45" -> "KW": the name part of a spelling the bot already knows.
+const spellingName=a=>String(a).replace(/\s+\d[\d\s:.]*(?:A\.?M\.?|P\.?M\.?)?$/i,"").trim();
+const spellingsOf=g=>[...new Set(g.rows.flatMap(t=>(t.aliases||[]).map(a=>spellingName(a).toUpperCase())))].filter(a=>a&&a!==g.key);
+let draft=null,undoTours=null;
+const groupOf=k=>tourGroups().find(g=>g.key===k);
+function draftFrom(g){const on=liveRows(g),live=on.length>0,times=uniqueTimes(on.filter(hasTime).map(t=>t.time));
+  return{key:g.key,name:g.name,vip:isVip(g),back:!live,mode:(live?times.length:g.rows.some(hasTime))?"set":"none",times,past:uniqueTimes(g.rows.filter(hasTime).map(t=>t.time)),nicks:nicksOf(g).join(", "),any:(live?on:g.rows).some(t=>t.anyTime),spellings:spellingsOf(g),dropped:[],error:"",stopping:false}}
+const blankDraft=()=>({key:null,name:"",vip:false,back:false,mode:"",times:[],past:[],nicks:"",any:false,spellings:[],dropped:[],error:"",stopping:false});
+function tourSays(d){const n=(d.name.trim()||"tour name").toLowerCase();return d.vip?"vip sarah":d.mode==="set"?`${n} ${clockKey(d.times[0])||"2:45"}`:n}
+function whenText(g){if(isVip(g))return"Filed by the guide's name";const times=uniqueTimes(liveRows(g).filter(hasTime).map(t=>t.time));return times.length?times.join(" · "):"No set time"}
+const previewHtml=d=>`<strong>What guides type in GroupMe</strong><div><code>${esc(tourSays(d))}</code> ran normally</div><div><code>${esc(tourSays(d))} ns</code> no show</div><div><code>${esc(tourSays(d))} dns</code> did not sell</div>`;
+function editorHtml(d){const older=d.past.filter(p=>!d.times.some(t=>clockKey(t)===clockKey(p)));
+  return `<form class="tourEdit" id="tourEdit" novalidate>
+  ${d.vip?`<p class="teNote">VIP reports are filed under the guide's name, so there are no times to set.</p>`:`<div class="teField"><label for="teName">Tour name</label><input id="teName" value="${esc(d.name)}" autocomplete="off"></div>
+  <fieldset class="teField"><legend>How often does this tour run?</legend>
+    <label class="tePick"><input type="radio" name="teMode" value="set" ${d.mode==="set"?"checked":""}><span><b>At set times</b><small>For tours like Penguin. Guides add the time so reports don't get mixed up.</small></span></label>
+    <label class="tePick"><input type="radio" name="teMode" value="none" ${d.mode==="none"?"checked":""}><span><b>Once a day</b><small>For tours like AAT. Guides just type the tour name.</small></span></label>
+  </fieldset>
+  ${d.mode==="set"?`<div class="teField"><label for="teTime">Tour times</label>
+    <div class="timesRow">${d.times.map(t=>`<span class="timeChip">${esc(t)}<button type="button" class="ghost tiny" data-deltime="${esc(t)}" aria-label="Remove ${esc(t)}">✕</button></span>`).join("")||'<span class="muted">No times yet. Add the first one here.</span>'}</div>
+    <div class="timeAdd"><input id="teTime" placeholder="2:45" autocomplete="off"><button type="button" class="ghost" id="teAddTime">Add time</button></div>
+    ${older.length?`<div class="tePast"><span class="muted">Used before:</span>${older.map(t=>`<button type="button" class="ghost tiny" data-usetime="${esc(t)}">+ ${esc(t)}</button>`).join("")}</div>`:""}</div>`:""}`}
+  <div class="teField"><label for="teNicks">Other names guides use <span class="opt">optional</span></label><input id="teNicks" value="${esc(d.nicks)}" placeholder="SL, Sea Lions" autocomplete="off"><small class="muted">Separate them with commas.</small></div>
+  ${d.vip||(d.mode!=="set"&&!d.spellings.length)?"":`<details class="teMore" ${d.more?"open":""}><summary>More options</summary>
+    ${d.mode==="set"?`<label class="tePick"><input type="checkbox" id="teAny" ${d.any?"checked":""}><span><b>Accept a time that isn't listed</b><small>Saves the report even if the guide types a different time</small></span></label>`:""}
+    ${d.spellings.length?`<div class="teField"><label>Names that came with the app</label><div class="timesRow">${d.spellings.map(a=>`<span class="timeChip">${esc(a)}<button type="button" class="ghost tiny" data-delname="${esc(a)}" aria-label="Remove ${esc(a)}">✕</button></span>`).join("")}</div></div>`:""}</details>`}
+  <div class="tePreview" id="tePreview">${previewHtml(d)}</div>
+  <p class="teError" id="teError" role="alert" ${d.error?"":"hidden"}>${esc(d.error)}</p>
+  <div class="teActions"><button type="submit" id="teSave">${d.key===null?"Add tour":d.back?"Bring back tour":"Save changes"}</button><button type="button" class="ghost" id="teCancel">Cancel</button>${d.key!==null&&!d.back&&!d.stopping?`<button type="button" class="danger" id="teStop">Stop using this tour</button>`:""}</div>
+  ${d.stopping?`<div class="teStopBox"><p><b>Stop using ${esc(d.name)}?</b> The bot won't accept reports for it. Past reports stay, and you can bring it back later.</p><div class="teActions"><button type="button" class="danger" id="teStopYes">Stop using it</button><button type="button" class="ghost" id="teStopNo">Keep it</button></div></div>`:""}
+</form>`}
+const tourRow=(g,live)=>`<div class="tourRow${draft?.key===g.key?" open":""}" data-group="${esc(g.key)}"><button type="button" class="tourRowHead" data-open aria-expanded="${draft?.key===g.key}"><span class="trName">${esc(g.name)}</span><span class="trWhen">${live?esc(whenText(g)):"Not in use"}</span><span class="trGo">${draft?.key===g.key?"Close":live?"Edit":"Bring back"}</span></button>${draft?.key===g.key?editorHtml(draft):""}</div>`;
+function renderAdmin(){const q=$("#tourSearch").value.trim().toLowerCase(),match=g=>!q||draft?.key===g.key||g.name.toLowerCase().includes(q)||nicksOf(g).some(n=>n.toLowerCase().includes(q)),all=tourGroups(),on=all.filter(g=>liveRows(g).length),off=all.filter(g=>!liveRows(g).length),onHit=on.filter(match),offHit=off.filter(match);
+  $("#newTour").innerHTML=draft&&draft.key===null?`<div class="tourRow open"><div class="teTitle">New tour</div>${editorHtml(draft)}</div>`:"";
+  $("#active").innerHTML=onHit.map(g=>tourRow(g,true)).join("")||`<p class="muted">${q?"No tour matches that.":"No tours yet. Add the first one."}</p>`;$("#activeCount").textContent=`${on.length} tour${on.length===1?"":"s"} in use`;
+  $("#inactive").innerHTML=offHit.map(g=>tourRow(g,false)).join("");$("#inactiveWrap").hidden=!offHit.length;$("#inactiveCount").textContent=offHit.length;if(offHit.length&&(q||offHit.some(g=>g.key===draft?.key)))$("#inactiveWrap").open=true;
+  $("#newTourBtn").disabled=Boolean(draft&&draft.key===null);
+  document.querySelectorAll("#toursPanel [data-open]").forEach(b=>b.onclick=()=>{const k=b.closest("[data-group]").dataset.group;openTour(draft?.key===k?null:draftFrom(groupOf(k)))});
+  if(draft)wireEditor();refreshManualTours()}
+const draftChanged=()=>{if(!draft)return false;const pick=d=>JSON.stringify([d.name.trim(),d.mode,d.times.map(clockKey),d.nicks.trim(),d.any,d.dropped]),base=draft.key===null?blankDraft():draftFrom(groupOf(draft.key));return pick(draft)!==pick(base)||Boolean($("#teTime")?.value.trim())};
+function openTour(next){if(draftChanged()&&!confirm("Leave without saving your changes?"))return;draft=next;tourMsg("");renderAdmin();if(draft)($("#teName")||$("#teNicks"))?.focus()}
+function tourMsg(text,bad=false,undo=false){const s=$("#adminStatus");s.className=`tourMsg${text?" show":""}${bad?" bad":""}`;s.innerHTML=text?`<span>${esc(text)}</span>${undo?'<button type="button" class="ghost tiny" id="undoTour">Undo</button>':""}`:"";if(undo)$("#undoTour").onclick=undoSave}
+function fail(text){draft.error=text;const e=$("#teError");e.textContent=text;e.hidden=false}
+function redraw(focus){renderAdmin();if(focus)$(focus)?.focus()}
+// Reads whatever is in the time box. False means it wasn't a time.
+function takeTypedTimes(){const box=$("#teTime"),raw=box?.value.trim();if(!raw)return true;const read=raw.split(",").map(x=>x.trim()).filter(Boolean).map(x=>[x,readTime(x)]),wrong=read.find(x=>!x[1]);if(wrong){fail(`“${wrong[0]}” isn't a time. Try 2:45.`);return false}draft.times=uniqueTimes([...draft.times,...read.map(x=>x[1])]);draft.error="";return true}
+function wireEditor(){const d=draft,preview=()=>$("#tePreview").innerHTML=previewHtml(d);
+  if($("#teName"))$("#teName").oninput=e=>{d.name=e.target.value;preview()};
+  $("#teNicks").oninput=e=>d.nicks=e.target.value;
+  document.querySelectorAll('[name="teMode"]').forEach(r=>r.onchange=()=>{d.mode=r.value;d.error="";redraw(`[name="teMode"][value="${r.value}"]`)});
+  const add=()=>{if(takeTypedTimes())redraw("#teTime")};
+  if($("#teTime")){$("#teAddTime").onclick=add;$("#teTime").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();add()}}}
+  document.querySelectorAll("[data-deltime]").forEach(b=>b.onclick=()=>{d.times=d.times.filter(t=>t!==b.dataset.deltime);redraw("#teTime")});
+  document.querySelectorAll("[data-usetime]").forEach(b=>b.onclick=()=>{d.times=uniqueTimes([...d.times,b.dataset.usetime]);d.error="";redraw("#teTime")});
+  document.querySelectorAll("[data-delname]").forEach(b=>b.onclick=()=>{d.dropped.push(b.dataset.delname);d.spellings=d.spellings.filter(a=>a!==b.dataset.delname);redraw()});
+  if($(".teMore"))$(".teMore").ontoggle=e=>d.more=e.target.open;if($("#teAny"))$("#teAny").onchange=e=>d.any=e.target.checked;
+  $("#teCancel").onclick=()=>{draft=null;tourMsg("");renderAdmin()};
+  if($("#teStop"))$("#teStop").onclick=()=>{d.stopping=true;redraw("#teStopNo")};
+  if($("#teStopNo")){$("#teStopNo").onclick=()=>{d.stopping=false;redraw("#teStop")};$("#teStopYes").onclick=stopTour}
+  $("#tourEdit").onsubmit=e=>{e.preventDefault();saveDraft()}}
+// Turns the draft into tour rows on a copy of the list. Returns an error to show, or "".
+function applyDraft(d,list){const name=d.name.trim().replace(/\s+/g," "),key=name.toUpperCase(),clash=tourGroups(list).find(g=>g.key===key&&g.key!==d.key);
+  if(!name)return"Type a tour name.";
+  if(clash)return liveRows(clash).length?`${clash.name} is already on the list. Edit that one instead.`:`${clash.name} is under “Not in use”. Bring it back from there.`;
+  if(!d.vip&&!d.mode)return"Choose how often this tour runs.";
+  if(!d.vip&&d.mode==="set"&&!d.times.length)return"Add at least one time, or choose “Once a day”.";
+  const rows=list.filter(t=>d.key!==null&&tourKey(t)===d.key);if(d.key!==null&&!rows.length)return"Someone else just changed this tour. Close it and open it again.";
+  const nicknames=[...new Set(d.nicks.split(",").map(x=>x.trim()).filter(Boolean))],gone=new Set(d.dropped);
+  rows.forEach(t=>{t.nicknames=nicknames;t.aliases=(t.aliases||[]).filter(a=>!gone.has(spellingName(a).toUpperCase()));if(t.name!==name){t.name=name;t.label=`${name}${hasTime(t)?` ${t.time}`:""}`}});
+  if(d.vip){if(!rows.some(t=>t.active!==false))rows.forEach(t=>t.active=true);return""}
+  const add=time=>{const t={name,time,label:`${name}${time?` ${time}`:""}`,aliases:[...d.spellings],nicknames,active:true,reportable:true};list.push(t);rows.push(t);return t};
+  const keep=new Set();
+  (d.mode==="set"?d.times:[""]).forEach(time=>{const same=rows.filter(t=>time?hasTime(t)&&clockKey(t.time)===clockKey(time):!hasTime(t));keep.add(same.find(t=>t.active!==false)||same[0]||add(time))});
+  rows.forEach(t=>{t.active=keep.has(t);t.anyTime=d.mode==="set"&&d.any});return""}
+async function fetchTours(){const r=await fetch(`/.netlify/functions/tours?t=${Date.now()}`,{cache:"no-store"});if(!r.ok)throw Error("Couldn't load the tour list. Try again.");return(await r.json()).tours||[]}
+async function putTours(list){const r=await fetch("/.netlify/functions/tours",{method:"PUT",headers:{"content-type":"application/json","x-admin-password":pw},body:JSON.stringify({tours:list})}),d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Couldn't save. Try again.");tours=d.tours||list}
+// Every save starts from the newest list, so two supervisors don't undo each other.
+async function commit(change,done){const b=$("#teSave");try{b.disabled=true;b.textContent="Saving…";const list=await fetchTours(),before=JSON.parse(JSON.stringify(list)),error=change(list);if(error)throw Error(error);await putTours(list);undoTours=before;draft=null;renderAdmin();renderReports();tourMsg(done,false,true)}catch(e){draft.error=e.message;renderAdmin()}}
+function saveDraft(){if(draft.mode==="set"&&!takeTypedTimes())return;const d=draft,name=d.name.trim();return commit(list=>applyDraft(d,list),d.key===null?`${name} added. Guides can report it now.`:d.back?`${name} is back. Guides can report it now.`:`${name} saved.`)}
+function stopTour(){const d=draft;return commit(list=>{list.filter(t=>tourKey(t)===d.key).forEach(t=>t.active=false);return""},`${d.name} is no longer in use.`)}
+async function undoSave(){if(!undoTours)return;if(draftChanged()&&!confirm("Leave without saving your changes?"))return;try{await putTours(undoTours);undoTours=null;draft=null;renderAdmin();renderReports();tourMsg("Undone.")}catch(e){tourMsg(e.message,true,true)}}
+function setAdminTab(name){document.querySelectorAll("[data-atab]").forEach(b=>{const on=b.dataset.atab===name;b.classList.toggle("active",on);b.setAttribute("aria-selected",on)});$("#toursPanel").hidden=name!=="tours";$("#addPanel").hidden=name!=="add"}
 async function addManualReport(){const s=$("#manualStatusMsg"),slotId=$("#manualTour").value,status=$("#manualStatus").value,note=$("#manualNote").value.trim(),who=$("#manualWho").value.trim(),leader=isVip(tours.find(t=>t.id===slotId))?$("#manualLeader").value.trim():"";if(!slotId){s.className="status bad";s.textContent="Choose a tour";return}if(status==="ISSUE"&&!note){s.className="status bad";s.textContent="Add a note for something happened";return}try{s.className="status";s.textContent="adding…";const r=await fetch("/api/day",{method:"POST",headers:{"content-type":"application/json","x-admin-password":pw},body:JSON.stringify({date:state.date,slotId,status,note,leader,who})}),d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||"Could not add report");$("#manualNote").value="";$("#manualStatus").value="APON";s.className="status good";s.textContent="report added";await pull()}catch(e){s.className="status bad";s.textContent=e.message}}
 function setTab(name){document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));$("#reportsPane").hidden=name!=="reports";$("#questionsPane").hidden=name!=="questions"}
 
@@ -523,6 +627,6 @@ async function changeDate(v){
   // Finish saving the old day before switching, so its answers land on the right date.
   await flush();if(Object.keys(pending).length){$("#date").value=state.date;setSave("bad");return}
   state.date=v;state.narrative={};activeQ=null;document.querySelectorAll("[data-n]").forEach(e=>e.value="");await pull()}
-async function start(){buildN();$("#supName").value=localStorage.getItem("sup-name")||"";$("#supName").oninput=()=>localStorage.setItem("sup-name",$("#supName").value);$("#date").value=state.date;$("#date").onchange=e=>changeDate(e.target.value);$("#print").onclick=async()=>{await flush();sheet();print()};$("#refresh").onclick=pull;$("#manage").onclick=()=>$("#admin").classList.toggle("open");$("#closeAdmin").onclick=closeAdmin;$("#unlock").onclick=unlock;$("#pw").onkeydown=e=>{if(e.key==="Enter")unlock()};$("#addTour").onclick=addTour;$("#addReport").onclick=addManualReport;document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>setTab(b.dataset.tab));$("#issuesOnly").onclick=()=>setFilter("attn");$("#openAdd").onclick=()=>{$("#admin").classList.add("open");$("#admin").scrollIntoView({behavior:"smooth"});($("#panel").hidden?$("#pw"):$("#manualTour")).focus()};await loadTours();await pull()}
+async function start(){buildN();$("#supName").value=localStorage.getItem("sup-name")||"";$("#supName").oninput=()=>localStorage.setItem("sup-name",$("#supName").value);$("#date").value=state.date;$("#date").onchange=e=>changeDate(e.target.value);$("#print").onclick=async()=>{await flush();sheet();print()};$("#refresh").onclick=pull;$("#manage").onclick=()=>{setAdminTab("tours");$("#admin").classList.toggle("open")};$("#closeAdmin").onclick=closeAdmin;$("#unlock").onclick=unlock;$("#pw").onkeydown=e=>{if(e.key==="Enter")unlock()};$("#newTourBtn").onclick=()=>openTour(blankDraft());$("#tourSearch").oninput=renderAdmin;document.querySelectorAll("[data-atab]").forEach(b=>b.onclick=()=>setAdminTab(b.dataset.atab));$("#addReport").onclick=addManualReport;document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>setTab(b.dataset.tab));$("#issuesOnly").onclick=()=>setFilter("attn");$("#openAdd").onclick=()=>{setAdminTab("add");$("#admin").classList.add("open");$("#admin").scrollIntoView({behavior:"smooth"});($("#panel").hidden?$("#pw"):$("#manualTour")).focus()};await loadTours();await pull()}
 start();setInterval(pull,60000);
 </script></body></html>

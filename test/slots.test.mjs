@@ -75,8 +75,7 @@ test("keeps the note on an APON report that carries one", () => {
   assert.equal(parsed.note, "guest was late to the gate");
 });
 
-// NS, DNS and ISSUE stay anchored to the start of the remainder. A marker in
-// the middle of a sentence must never quietly reclassify a report.
+// No-show or did-not-sell wording never hides a real problem in the same message.
 const notLoosened = [
   ["penguin 245 guest fell and the second party was a no show", "ISSUE"],
   ["penguin 245 the boat had issues and seats were unsold", "ISSUE"],
@@ -96,7 +95,7 @@ for (const [message, status] of notLoosened) {
 test("an APON marker does not outrank a no show in the same sentence", () => {
   const parsed = parseReportMessage("penguin 245 all apon but the second guest was a no show");
 
-  assert.equal(parsed.status, "ISSUE");
+  assert.equal(parsed.status, "NS");
   assert.equal(parsed.note, "all apon but the second guest was a no show");
 });
 
@@ -372,12 +371,12 @@ test("a time that isn't listed gets a reply with the listed times", () => {
   assert.match(parseReportMessage("penguin 4:15").message, /Listed: 2:45, 3:45\. Send it like “penguin 2:45 apon”/);
 });
 
-test("a tour with listed times needs one of them", () => {
-  for (const message of ["penguin", "penguin apon", "penguin ns"]) {
-    const parsed = parseReportMessage(message);
-    assert.equal(parsed.kind, "error", message);
-    assert.match(parsed.message, /Which PENGUIN time\? Listed: 2:45, 3:45/, message);
-  }
+test("the tour name alone is enough", () => {
+  assert.equal(parseReportMessage("penguin").label, "PENGUIN");
+  assert.equal(parseReportMessage("penguin").status, "APON");
+  assert.equal(parseReportMessage("penguin ns").status, "NS");
+  assert.equal(parseReportMessage("beluga").label, "BELUGA 2:00");
+  assert.equal(parseReportMessage("penguin keepers said hi").kind, "ignore");
 });
 
 test("every listed time, in any typed form, files under its own row", () => {
@@ -548,3 +547,18 @@ test("fix marks a correction and leaves the tour alone", () => {
   assert.equal(parsed.status, "NS");
   assert.equal(parsed.label, "PENGUIN 2:45");
 });
+
+// --- NS / DNS wording (Dec 2026) ----------------------------------------------
+// One phrase per "|". Add new staff wording here and in _slots.mjs.
+const WORDING = {NS:`ns|NS.|n/s|N.S.|no show|no-show|noshow|no shows|now show|no showed|did not show|didn't show up|didnt show|didn’t show up|did'nt show|never showed|never showed up|not show|failed to show|nobody showed|no one showed up|no one came|nobody came|no guests showed up|none showed|0 guests showed up|never came|did not come|didn't come|never arrived|did not arrive|didn't make it|did not check in|didn't check in|never checked in|not present|guests not present|party wasn't there|guests were not here|absent|guests absent|guest missed it|missed the tour|missing Rubio (2)|missing Brandt (4)|missing a party|missing 2 guests|missing party of 4|Rubio (2) missing|party of 3 missing|De La Fuente (9) was a no-show|Martinez (3) no show|Nassim, Joseph not present|Beavers (2) not present, a macaroni penguin was brought out!|Vargas no show|Vu (2) and Garza (3) did not show up. Tour was normal|Morales, Koller not present|Reed (2) NS, otherwise APON|limon-ns|locked, NS|apon but Smith (2) didnt show|Kain (3) NS, no other issues|Kain (3) didn't make it, no issues`,
+DNS:`dns|DNS.|d/n/s|D.N.S.|did not sell|didn't sell|didnt sell|didn’t sell|never sold|not sold|unsold|no sales|no sale|zero sales|0 sold|none sold|nothing sold|no tickets sold|no bookings|no reservations|nobody booked|no one booked|no guests booked|not booked|wasn't booked|no one signed up|nobody bought it|tour did not sell|tour didnt sell today`,
+APON:`|apon|APON.|all apon|everything apon|aopn|all good|no issues|no no-shows, apon|apon, no no shows|apon, nobody missing|great tour apon|good|ok|apon, sold out|apon didn't sell out`,
+ISSUE:`guest fell and the second party was a no show|guest got sick, other party NS|trainer didn't show up|the aquarist was not present so we waited|beluga didn't come over to the guests|penguins didn't show up for touches|guest was missing her phone after the tour|guests missing the shuttle so we started late|did not sell out but guest got lost|Smith didn't make it on time, joined late|the first two penguins came in room, but didn't stay for touches|the boat had issues and seats were unsold|guest asked why we did not sell the late tour|guest upset that friend was a no show|2 people couldn't make it cause one of them was too short|tour started 10 min late|van was missing the keys|guest bit by penguin, NS second party`};
+
+for (const [status, phrases] of Object.entries(WORDING)) {
+  for (const words of phrases.split("|")) {
+    test(`${JSON.stringify(words)} is ${status}`, () => {
+      assert.equal(parseReportMessage(`penguin 2:45 ${words}`).status, status);
+    });
+  }
+}
