@@ -31,21 +31,23 @@ Use the direct function URL:
 
 Open the callback URL in a browser. It should return:
 
-`"version":"groupme-v15-2026-12-04-listed-times"`
+`"version":"groupme-v16-2026-12-21-name-only"`
 
 This authenticated GET response confirms that Netlify is running the current GroupMe function deployment. It also reports `"tourFormPath":"/tour-form"` without exposing callback credentials or other secrets.
 
 ## Easy report examples
 
-Tours with listed times use one of those times. Tours with no listed time only need the name.
+The tour name alone is enough. Add the time when a tour runs more than once a day.
 
 - `penguin 245 pm apon`
 - `sea lion 1L15 apon`
 - `shark 2:15 ns`
 - `beluga 2 guest arrived late`
-- `fam` / `uae non op` (no listed time, so just the name)
+- `penguin` / `fam` / `uae non op` (just the name = APON)
 
-Nothing after the tour and time = APON. A time that isn't listed (`penguin 4:15`) or a missing time (`penguin apon`) is not saved: the bot replies with the listed times. Multiple reports can be sent in one message, one per line.
+Nothing after the tour and time = APON. A time that isn't listed (`penguin 4:15`) is not saved: the bot replies with the listed times. With no time typed, a tour with one listed time gets that time; a tour with several is saved without one, and a second report without a time is asked for its time.
+
+No-show and did-not-sell wording counts anywhere in the message (`Reed (2) didn't show up` = NS, `tour didn't sell` = DNS), unless the message also describes a real problem, like an injury. The wording list is in `netlify/functions/_slots.mjs`. Multiple reports can be sent in one message, one per line.
 
 ## Fixing a report
 
@@ -65,10 +67,11 @@ Staff can type `tour form` (or `tourform`, `tour report form`, `report form`, or
 
 The Shift Report displays only reports actually submitted for the selected date; the year-round Tour Catalog is used for bot recognition and is not a daily operating schedule.
 
-## Nicknames and "Any time" tours
+## Editing the tour list
 
-Each tour card in the Tour Catalog (Shift Report → Supervisor admin) has:
+Shift Report → Manage tours → Edit tours. Nothing changes until **Save changes**.
 
-- **Nicknames** — extra names for the tour, comma-separated (e.g. `SL, Sea Lions`). They work with every time on the card, so `SL` + time `1:15` recognizes `sl 1:15`, `sl 115` and `sl 1 15`.
-- **Any time — ignore the time typed** — the bot files the report under this tour whatever time the guide types (`beluga 5 apon` files under BELUGA even if the catalog says 2:00). With no time typed, it files only when a status or nothing follows (`beluga apon`, `beluga`), so `beluga keepers said...` stays chat.
-- **Built-in spellings** — the original hard-coded spellings. Their name part works with the listed times too (`KW 245` also makes `kw 4:45` work). Remove any with ✕.
+- **At set times** — lists the tour's times. **Once a day** — no time needed.
+- **Other names guides use** — nicknames, comma-separated (e.g. `SL, Sea Lions`).
+- **More options → Accept a time that isn't listed** — files the report under the tour whatever time is typed.
+- **Stop using this tour** — moves it to "Not in use". Past reports stay.

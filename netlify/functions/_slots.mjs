@@ -104,7 +104,7 @@ function aliasRegex(alias) {
     .replace(/\u0001/g, "\\s*")
     .replace(/:/g, "\\s*:\\s*");
 
-  return new RegExp(`^${pattern}\\s*(?:A\\.?M\\.?|P\\.?M\\.?)?(?=\\s|$|[-—,;])`, "i");
+  return new RegExp(`^${pattern}\\s*(?:A\\.?M\\.?|P\\.?M\\.?)?(?=\\s|$|[-—,;]|:(?!\\d))`, "i");
 }
 
 // Every way of writing a tour's time: "2:00" also reads as "2", "200" and
@@ -230,9 +230,9 @@ function listedTimes(slot, slots) {
 
 /**
  * The tour at the start of a message, plus the time typed after it.
- * A tour with listed times must use one of them: no time, or a time that isn't
- * listed, comes back as needTime / unlisted so the bot can say which times are
- * listed. A tour with no listed times files on its name alone (a typed time is
+ * The name alone is enough: a tour with one listed time gets that time, and a
+ * tour with several is saved without one (noTime). A typed time that isn't
+ * listed comes back as unlisted so the bot can say which times are. A tour with no listed times files on its name alone (a typed time is
  * read and set aside, not saved as a note). "Any time" tours keep filing under
  * the tour whatever time is typed.
  */
@@ -251,15 +251,24 @@ function matchTourAtStart(body, slots) {
       return { ...found, remainder, time: timeKey(slotTime) };
     }
 
-    const typed = remainder.match(slotTime ? LOOSE_TIME : LOOSE_TIME_UNTIMED);
+    const rows = runtimeSlots(slots).filter((r) => sameName(r, record.slot) && String(r.time || "").trim());
+    let typed = remainder.match(slotTime ? LOOSE_TIME : LOOSE_TIME_UNTIMED);
+    // "penguin 2 guests ns" is two guests, not 2:00, unless 2:00 is a listed time.
+    if (typed && slotTime && !isAnyTime(record.slot) && !LOOSE_TIME_UNTIMED.test(remainder) && !rows.some((r) => timeKey(r.time) === timeKey(typed[0]))) typed = null;
     if (typed) remainder = trimLead(remainder.slice(typed[0].length));
-    else if (slotTime && !STATUS_START.test(remainder)) continue; // "beluga keepers said..." is chat
+    else if (slotTime && !saysStatus(remainder)) continue; // "beluga keepers said..." is chat
 
     if (!slotTime) return { ...found, remainder, time: "" };
     if (isAnyTime(record.slot)) return { ...found, remainder, time: timeKey(slotTime) };
-    if (!typed) return { ...found, remainder, time: "", needTime: true };
+    if (!typed) {
+      // Just the tour name files it. With one listed time, that's the time.
+      const times = new Set(rows.map((r) => timeKey(r.time)));
+      return times.size === 1
+        ? { ...found, slot: rows[0], remainder, time: [...times][0] }
+        : { ...found, remainder, time: "", noTime: true };
+    }
     const time = timeKey(typed[0]);
-    const row = runtimeSlots(slots).find((r) => sameName(r, record.slot) && timeKey(r.time) === time);
+    const row = rows.find((r) => timeKey(r.time) === time);
     if (row) return { ...found, slot: row, remainder, time };
     return { ...found, remainder, time, unlisted: true };
   }
@@ -370,8 +379,49 @@ export function pickVipSlot(vipSlots, submissions, leader) {
 // Trailing punctuation is part of the marker so that "apon." does not leave a
 // stray period at the head of the note.
 const APON_PATTERNS = [/^APON\b[.!?,;:]*/i, /^AOPN\b[.!?,;:]*/i, /^A[-.\s]PON\b[.!?,;:]*/i, /^ALL\s+(?:NORMAL|GOOD)\b/i, /^NORMAL\b/i, /^GOOD\b/i, /^FINE\b/i, /^WENT\s+WELL\b/i, /^NO\s+ISSUES?\b/i, /^OPERATIONAL\s+NORMAL\b/i, /^OK(?:AY)?\b/i];
-const NS_PATTERNS = [/^NS\b/i, /^NO[-\s]*SHOW\b/i, /^DID\s+NOT\s+SHOW\b/i, /^DIDN['’]?T\s+SHOW\b/i, /^NEVER\s+SHOWED\b/i];
-const DNS_PATTERNS = [/^DNS\b/i, /^DID\s+NOT\s+SELL\b/i, /^DIDN['’]?T\s+SELL\b/i, /^NOT\s+SOLD\b/i, /^UNSOLD\b/i];
+// Every way staff say a party didn't come (NS) or a tour didn't sell (DNS).
+// These count anywhere in the message. Add new wording here.
+const NOT = String.raw`(?:DID\s*NOT|DID\s*N['’]?T|DIDN['’]?T|DID['’]NT|NEVER)`;
+const WASNT = String.raw`(?:WAS|WERE|IS|ARE)(?:\s*NOT|N['’]?T)`;
+const NOBODY = String.raw`(?:NOBODY|NO\s*ONE|NONE|NO\s+(?:GUESTS?|PARTY|PARTIES|PEOPLE)|(?:0|ZERO)\s+GUESTS?)`;
+const PARTY = String.raw`(?:PARTY|PARTIES|GROUPS?|FAMILY|FAMILIES|GUESTS?|PEOPLE|PPL|PAX)`;
+const phrase = (...parts) => new RegExp(String.raw`(?<![\w'’])(?:${parts.join("|")})(?![\w'’])`, "iu");
+const NS_CODE = /(?<![\w.\/])(?:NS|N\/S|N\.S\.?)(?![\w\/])/i;
+const DNS_CODE = /(?<![\w.\/])(?:DNS|D\/N\/S|D\.N\.S\.?)(?![\w\/])/i;
+// Clear enough to file even when no time was typed ("penguin Smith (3) no show").
+const NS_CLEAR = phrase(
+  String.raw`NO[W]?[-\s]*SHOW(?:S|ED|ING)?`,
+  String.raw`(?:${NOT}|NOT|FAILED\s+TO)\s+SHOW(?:ED)?(?:\s+UP)?`,
+  String.raw`${NOBODY}\s+(?:EVER\s+)?(?:SHOWED|CAME|ARRIVED|CHECKED\s*IN)(?:\s+UP)?`,
+);
+const NS_OTHER = phrase(
+  String.raw`${NOT}\s+(?:COME|CAME|ARRIVED?|ATTEND(?:ED)?|CHECK(?:ED)?[-\s]*IN|MA[DK]E\s+IT(?!\s+(?:ON|IN)\s+TIME))`,
+  String.raw`NOT\s+PRESENT`,
+  String.raw`${WASNT}\s+(?:HERE|THERE|PRESENT)`,
+  String.raw`ABSENT`,
+  String.raw`MISSED\s+(?:IT|(?:THE|THEIR|THIS)\s+(?:TOUR|CHECK[-\s]*IN))`,
+  String.raw`MISSING\s+(?:(?:A|AN|ONE|THE|OUR|\d+)\s+)?(?:(?:FIRST|SECOND|LAST|OTHER)\s+)?${PARTY}`,
+  String.raw`MISSING\s+\d+(?=\s*(?:$|[.,;!)]))`,
+  String.raw`MISSING\s+(?:THE\s+)?[\p{L}'’-]+(?:\s+[\p{L}'’-]+)?\s*(?=\(\s*\d+)`,
+  String.raw`(?:\(\s*\d+\s*\)|${PARTY}(?:\s+OF\s+\d+)?)\s+(?:(?:WAS|WERE|IS|ARE)\s+)?MISSING(?!\s+(?:A|AN|THE|HER|HIS|THEIR|SOME)\b)`,
+);
+const DNS_CLEAR = phrase(
+  String.raw`(?:${NOT}|NOT)\s+(?:SELL|SOLD)(?!\s+OUT)`,
+  String.raw`UNSOLD`,
+  String.raw`(?:NOTHING|NONE|NO\s*ONE|NOBODY|ZERO|0|NO\s+(?:TICKETS?|SPOTS?|SEATS?))\s+(?:WAS\s+|WERE\s+)?SOLD(?!\s+OUT)`,
+  String.raw`(?:NO|ZERO|0)\s+(?:SALES?|BOOKINGS?|RESERVATIONS?)`,
+  String.raw`(?:${NOBODY}|NOTHING)\s+(?:WAS\s+|WERE\s+)?(?:BOOKED|BOUGHT(?:\s+IT)?|SIGNED\s+UP|RESERVED)`,
+  String.raw`(?:${WASNT}|NOT|NEVER)\s+(?:BOOKED|SELLING)`,
+  String.raw`${NOT}\s+(?:GET\s+)?(?:BOOK|BOOKED)`,
+);
+// "No no-shows" and "nobody missing" mean everyone came. "No issues" isn't an issue.
+const ALL_CAME = /(?<!\w)(?:(?:NO|ZERO|0|WITHOUT(?:\s+ANY)?)\s+(?:NO[-\s]*SHOWS?|NS)|(?:NOBODY|NO\s*ONE|NONE)\s+(?:WAS\s+|WERE\s+)?(?:MISSING|ABSENT))(?!\w)/gi;
+const NO_ISSUES = /\b(?:NO|WITHOUT(?:\s+ANY)?|ZERO)\s+(?:OTHER\s+|MAJOR\s+)?(?:ISSUES?|PROBLEMS?)\b/gi;
+// A trainer or an animal that didn't come is something that happened, not a guest no-show.
+const NOT_GUESTS = /\b(?:TRAINERS?|KEEPERS?|AQUARISTS?|AVICULTURISTS?|STAFF|GUIDES?|EDUCATORS?|AMBASSADORS?|SUPERVISORS?|LEADS?|PHOTOGRAPHERS?|DRIVERS?|VANS?|SECURITY|ANIMALS?|PENGUINS?|BELUGAS?|WHALES?|ORCAS?|DOLPHINS?|SEA\s*LIONS?|SHARKS?|TORTOISES?|BIRDS?|KINGS?|MACARONIS?)\b(?:\s+[\w'’]+){0,2}\s*$/i;
+// A no-show or unsold spot never hides something a supervisor has to see.
+const SERIOUS = /\b(?:FELL|FALLS?|FAINT\w*|PASSED\s+OUT|HURT|INJUR\w*|BLEED\w*|BLOOD|BIT|BITTEN|BITE|SICK|VOMIT\w*|THREW\s+UP|SEIZURE|EHS|EMS|911|FIRST\s+AID|AMBULANCE|MEDICAL|EMERGENCY|UNSAFE|LOST\s+CHILD|COMPLAIN\w*|COMPLAINTS?|UPSET|ANGRY|YELL\w*|REFUND\w*|WHY)\b/i;
+
 const ISSUE_PATTERNS = [/^ISSUE\b/i, /^SOMETHING\s+HAPPENED\b/i, /^PROBLEM\b/i];
 
 // "All apon", "was apon", "everything apon" and the usual typos are still just
@@ -382,15 +432,6 @@ const APON_MARKERS = [
   /\bALL\s+NORMAL\b/gi,
   /\bOPERATIONAL\s+NORMAL\b/gi,
   /\bNO\s+ISSUES?\b/gi,
-];
-
-// Only ever used to veto a loose APON match. NS, DNS and ISSUE stay anchored to
-// the start of the remainder: "no show" in the middle of a sentence must never
-// quietly reclassify a real issue report.
-const STATUS_MARKERS = [
-  /\bNS\b/i, /\bNO[-\s]*SHOW(?:ED|S|ING)?\b/i, /\bDID\s+NOT\s+SHOW\b/i, /\bDIDN['’]?T\s+SHOW\b/i, /\bNEVER\s+SHOWED\b/i,
-  /\bDNS\b/i, /\bDID\s+NOT\s+SELL\b/i, /\bDIDN['’]?T\s+SELL\b/i, /\bNOT\s+SOLD\b/i, /\bUNSOLD\b/i,
-  /\bISSUES?\b/i, /\bSOMETHING\s+HAPPENED\b/i, /\bPROBLEM\b/i,
 ];
 
 const FILLER_WORD = /^(?:ALL|EVERY|EVERYTHING|EVERYONE|TOUR|IT|WE|THE|WAS|WERE|IS|ARE|AND|BUT|SO|STILL|TODAY|GOOD|FINE|NORMAL|OK|OKAY)$/i;
@@ -418,28 +459,44 @@ function looseApon(remainder) {
     }
   }
   if (!matched) return null;
-  if (STATUS_MARKERS.some((pattern) => pattern.test(residue))) return null;
+  if (looseNsDns(remainder) || ISSUE_WORDS.test(residue)) return null;
   return { status: "APON", note: noteFrom(residue) };
 }
 
-// NS and DNS count anywhere in the message, like APON does. "Ramirez part of 2 NS"
-// is a no show for Ramirez, not an issue. If the message also says it was an issue,
-// the issue wording still decides, so a real problem is never quietly turned into a no show.
-// Only the abbreviations move anywhere; phrases like "no show" still need to open the message.
-const LOOSE_NS = /\bNS\b/i;
-const LOOSE_DNS = /\bDNS\b/i;
-const ISSUE_WORDS = /\b(?:ISSUES?|SOMETHING\s+HAPPENED|PROBLEM)\b/i;
+const ISSUE_WORDS = /\b(?:ISSUES?|SOMETHING\s+HAPPENED|PROBLEMS?)\b/i;
 
+function guestPhrase(text, pattern) {
+  const hit = text.match(pattern);
+  return hit && !NOT_GUESTS.test(text.slice(0, hit.index)) ? hit : null;
+}
+
+/**
+ * NS and DNS wording counts anywhere in the message, even beside APON:
+ * "Reed (2) NS, otherwise APON" is a no show. A real problem in the same
+ * message still wins, so it is never quietly turned into a no show.
+ */
 function looseNsDns(remainder) {
-  if (ISSUE_WORDS.test(remainder)) return null;
-  const ns = LOOSE_NS.test(remainder);
-  const dns = LOOSE_DNS.test(remainder);
+  const text = remainder.replace(ALL_CAME, " ").replace(NO_ISSUES, " ");
+  if (ISSUE_WORDS.test(text) || SERIOUS.test(text)) return null;
+  const dns = text.match(DNS_CODE) || text.match(DNS_CLEAR);
+  const ns = text.match(NS_CODE) || guestPhrase(text, NS_CLEAR) || guestPhrase(text, NS_OTHER);
   // Both NS and DNS in one message is unclear, so it is asked about, not guessed.
   if (ns && dns) return { status: "UNCLEAR", note: remainder };
-  if (ns === dns) return null;
-  const pattern = ns ? LOOSE_NS : LOOSE_DNS;
-  return { status: ns ? "NS" : "DNS", note: noteFrom(remainder.replace(pattern, " ")) };
+  if (!ns && !dns) return null;
+  const status = ns ? "NS" : "DNS";
+  const said = (ns || dns)[0];
+  const rest = noteFrom(remainder.replace(said, " "));
+  // The code comes out of the note, like APON does. Other wording stays, so the
+  // note still reads the way the guide wrote it.
+  const code = NS_CODE.test(said) || DNS_CODE.test(said);
+  return { status, note: code || !rest || /^(?:guests?|party|they|it|tour)$/i.test(rest) || remainder.startsWith(said) ? (/^(?:guests?|party|they)$/i.test(rest) ? "" : rest) : noteFrom(remainder) };
 }
+
+/** With no time typed, only a clear status makes a message a report. */
+const saysStatus = (text) => STATUS_START.test(text)
+  || APON_MARKERS.some((marker) => new RegExp(marker.source, "i").test(text))
+  || [NS_CODE, DNS_CODE, DNS_CLEAR].some((pattern) => pattern.test(text))
+  || Boolean(guestPhrase(text, NS_CLEAR));
 
 function matchStatus(remainder) {
   if (!remainder) return { status: "APON", note: "" };
@@ -447,7 +504,7 @@ function matchStatus(remainder) {
   if (loose) return loose;
   const looseNo = looseNsDns(remainder);
   if (looseNo) return looseNo;
-  const groups = [["APON", APON_PATTERNS], ["NS", NS_PATTERNS], ["DNS", DNS_PATTERNS], ["ISSUE", ISSUE_PATTERNS]];
+  const groups = [["APON", APON_PATTERNS], ["ISSUE", ISSUE_PATTERNS]];
   for (const [status, patterns] of groups) {
     for (const pattern of patterns) {
       const match = remainder.match(pattern);
@@ -517,16 +574,13 @@ export function parseReportCommand(text, slots = DEFAULT_TOURS) {
 
   const vip = isVipTour(tourMatch.slot);
   const { time } = tourMatch;
-  if (tourMatch.needTime || tourMatch.unlisted) {
+  if (tourMatch.unlisted) {
     const listed = listedTimes(tourMatch.slot, slots);
     const name = String(tourMatch.slot.name || tourLabel(tourMatch.slot)).trim();
     const example = `${correction ? "fix " : ""}${commandFor(tourMatch.slot, listed[0])}`;
-    const opening = tourMatch.unlisted
-      ? `${name} ${time} isn't a listed time.`
-      : `Which ${name} time?`;
     return {
       kind: "error",
-      message: `${opening} Listed: ${listed.join(", ")}. Send it like “${example} ${correction ? "ns" : "apon"}”.${tourMatch.unlisted ? " If the time changed, a supervisor can add it in Manage tours." : ""}`,
+      message: `${name} ${time} isn't a listed time. Listed: ${listed.join(", ")}. Send it like “${example} ${correction ? "ns" : "apon"}”. If the time changed, a supervisor can add it in Manage tours.`,
     };
   }
   let { leader, rest } = vip ? extractLeader(tourMatch.remainder) : { leader: "", rest: tourMatch.remainder };
@@ -562,6 +616,7 @@ export function parseReportCommand(text, slots = DEFAULT_TOURS) {
     time,
     tourName: String(slot.name || slot.label || ""),
     command: commandFor(slot, time),
+    ...(tourMatch.noTime ? { listed: listedTimes(slot, slots) } : {}),
     ...(correction ? { correction: true } : {}),
     ...(vip ? {
       vip: true,
@@ -599,8 +654,8 @@ export function parseOrientation(lines, slots = DEFAULT_TOURS) {
   let status = "APON";
   // Only an explicit NS or DNS up front changes the status. Anything else is
   // the day's summary, not an issue.
-  for (const [code, patterns] of [["NS", NS_PATTERNS], ["DNS", DNS_PATTERNS]]) {
-    const hit = patterns.map((pattern) => summary.match(pattern)).find(Boolean);
+  for (const [code, patterns] of [["NS", [NS_CODE, NS_CLEAR]], ["DNS", [DNS_CODE, DNS_CLEAR]]]) {
+    const hit = patterns.map((pattern) => summary.match(pattern)).find((found) => found?.index === 0);
     if (hit) {
       status = code;
       summary = summary.slice(hit[0].length).replace(/^[\s:;,.!?—-]+/, "");
@@ -682,14 +737,14 @@ export function commandHelp(slots = DEFAULT_TOURS) {
   const untimed = runtimeSlots(slots).find((slot) => !String(slot.time || "").trim() && !isVipTour(slot) && !isOrientationTour(slot));
   const first = exampleCommand(slots);
   return [
-    "Send the tour and its time:",
+    "Send the tour, plus the time if it runs more than once:",
     "",
     first,
     `${exampleCommand(slots, 1)} ns`,
-    ...(untimed ? [`${commandFor(untimed, "")}   (tours with no listed time: just the name)`] : []),
+    ...(untimed ? [`${commandFor(untimed, "")}   (just the name works for any tour)`] : []),
     "",
-    "Nothing after it = APON. Add NS or DNS, or describe what happened.",
-    "Use the times on the tour list. A time that isn't listed gets a reply with the listed times.",
+    "Nothing after it = APON. Add NS (no show) or DNS (did not sell), or describe what happened.",
+    "If you type a time, use one on the tour list.",
     "Need to change a report? Send fix + tour + time + the new status:",
     `fix ${first} ns`,
     ...(runtimeSlots(slots).some(isOrientationTour) ? ["Orientation: start with “orientation”, then write the day — times and all."] : []),

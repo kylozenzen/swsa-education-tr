@@ -93,12 +93,25 @@ test("tours with no time file on the name and fix on the name", async () => {
   assert.deepEqual(day.submissions.map((s) => [s.time, s.status]).sort(), [["", "APON"], ["", "DNS"]]);
 });
 
-test("a fix on a tour with listed times asks which time", async () => {
+test("the tour name alone files as APON, and a second one asks for the time", async () => {
   reset();
-  await send("penguin 2:45");
-  const reply = await send("fix penguin ns", "Ana");
-  assert.match(reply, /Which PENGUIN time\? Listed: 2:45, 3:45/);
-  assert.match(reply, /fix penguin 2:45 ns/);
+  assert.match(await send("penguin", "Mike"), /✅ PENGUIN: APON/);
+  const reply = await send("penguin ns", "Ana");
+  assert.match(reply, /already has a report without a time today from Mike/);
+  assert.match(reply, /penguin 2:45 ns/);
+  assert.match(await send("penguin 3:45 ns", "Ana"), /✅ PENGUIN 3:45: NS/);
+  assert.equal((await getDay(chicagoToday())).submissions.length, 2);
+  assert.match(await send("beluga"), /✅ BELUGA 2:00: APON/);
+});
+
+test("a fix on the name alone updates the only report, or asks which one", async () => {
+  reset();
+  await send("penguin 2:45", "Mike");
+  assert.match(await send("fix penguin ns", "Ana"), /✏️ PENGUIN 2:45: NS/);
+  await send("penguin 3:45");
+  const reply = await send("fix penguin dns", "Ana");
+  assert.match(reply, /PENGUIN has 2 reports today/);
+  assert.match(reply, /fix penguin 3:45 ns/);
 });
 
 test("a VIP fix replaces that leader's report", async () => {
