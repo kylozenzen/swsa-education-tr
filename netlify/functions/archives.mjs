@@ -1,5 +1,6 @@
 import { getStore } from "@netlify/blobs";
-import { adminPasswordConfigured, validAdminPassword } from "./_store.mjs";
+import { liveDays, liveReportCounts, mergeDay } from "./_cleanup-core.mjs";
+import { adminPasswordConfigured, chicagoToday, validAdminPassword } from "./_store.mjs";
 
 const STORE_NAME = "tour-report-data";
 
@@ -8,12 +9,6 @@ const json = (data, status = 200) =>
 
 function passwordFrom(request, url) {
   return request.headers.get("x-admin-password") || url.searchParams.get("password") || "";
-}
-
-// Works against both the v1 (exceptions only) and v2 (all reports) day shapes.
-function flaggedCount(day) {
-  if (Number.isInteger(day.flaggedCount)) return day.flaggedCount;
-  return (day.exceptions || []).length;
 }
 
 export default async function handler(request) {
@@ -41,29 +36,44 @@ export default async function handler(request) {
 
     if (month) {
       if (!/^\d{4}-\d{2}$/.test(month)) return json({ error: "Invalid month." }, 400);
-      const record = await db.get(`archives/${month}`, { type: "json" }).catch(() => null);
-      if (!record) return json({ error: "No archive for that month." }, 404);
-      return json(record);
+      const record = await db.get(`archives/${month}`, { type: "json" });
+      const live = await liveDays(db, month);
+      const archived = record?.days || {};
+      const days = {};
+      for (const date of [...new Set([...Object.keys(archived), ...Object.keys(live)])].sort()) {
+        days[date] = live[date] ? mergeDay(archived[date], live[date]) : archived[date];
+      }
+      if (!Object.keys(days).length) return json({ error: "No reports for that month." }, 404);
+      return json({
+        schemaVersion: 2,
+        month,
+        ...record,
+        days,
+        complete: month < chicagoToday().slice(0, 7),
+        // Still on the shift page, so a supervisor can still correct them.
+        liveDates: Object.keys(live).filter((date) => !archived[date]).sort(),
+      });
     }
 
-    const { blobs } = await db.list({ prefix: "archives/" });
+    const thisMonth = chicagoToday().slice(0, 7);
+    const [{ blobs }, live] = await Promise.all([db.list({ prefix: "archives/" }), liveReportCounts(db)]);
+    const names = new Set([
+      ...blobs.map((blob) => blob.key.slice("archives/".length)).filter((m) => /^\d{4}-\d{2}$/.test(m)),
+      ...Object.keys(live),
+    ]);
     const months = await Promise.all(
-      blobs
-        .map((blob) => blob.key.slice("archives/".length))
-        .filter((m) => /^\d{4}-\d{2}$/.test(m))
-        .sort()
-        .reverse()
-        .map(async (m) => {
-          const record = await db.get(`archives/${m}`, { type: "json" }).catch(() => null);
-          const days = Object.values(record?.days || {});
-          return {
-            month: m,
-            dayCount: days.length,
-            reportCount: days.reduce((sum, d) => sum + (d.totalReports || 0), 0),
-            flaggedCount: days.reduce((sum, d) => sum + flaggedCount(d), 0),
-            archivedAt: record?.archivedAt || null,
-          };
-        })
+      [...names].sort().reverse().map(async (m) => {
+        const record = await db.get(`archives/${m}`, { type: "json" }).catch(() => null);
+        const counts = { ...(live[m] || {}) };
+        for (const [date, day] of Object.entries(record?.days || {})) counts[date] = day.totalReports || 0;
+        return {
+          month: m,
+          dayCount: Object.keys(counts).length,
+          reportCount: Object.values(counts).reduce((sum, n) => sum + n, 0),
+          complete: m < thisMonth,
+          archivedAt: record?.archivedAt || null,
+        };
+      })
     );
 
     return json({ months });

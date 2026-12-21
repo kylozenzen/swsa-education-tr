@@ -67,6 +67,12 @@ Staff can type `tour form` (or `tourform`, `tour report form`, `report form`, or
 
 The Shift Report displays only reports actually submitted for the selected date; the year-round Tour Catalog is used for bot recognition and is not a daily operating schedule.
 
+## Monthly archive
+
+`/archive` shows every month with reports, including the current one. A month is complete the day after it ends: days that are still live are read straight from the reports, and older days come from the nightly roll-up. The roll-up still moves each day into the archive and deletes the raw reports after 30 days.
+
+Answers to the shift questions are archived with each day, and are included in the PDF, CSV and JSON. Anything entered for a day after it was archived is added to that day.
+
 ## Editing the tour list
 
 Shift Report → Manage tours → Edit tours. Nothing changes until **Save changes**.

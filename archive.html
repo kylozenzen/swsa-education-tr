@@ -123,7 +123,7 @@ details.day[open] .chev{transform:rotate(90deg);display:inline-block}
   <section class="card noprint" id="picker" hidden>
     <div class="row">
       <div class="grow">
-        <label for="month">Archived month</label>
+        <label for="month">Month</label>
         <select id="month"></select>
       </div>
       <div class="viewSwitch" role="tablist" aria-label="Detail level">
@@ -311,11 +311,12 @@ function render() {
   $("#report").innerHTML = `
     <div class="top" style="border-bottom-width:1px">
       <div><h1>${esc(prettyMonth(record.month))}</h1>
-      <div class="sub">Archived ${record.archivedAt ? new Date(record.archivedAt).toLocaleDateString() : "—"} · ${record.retentionDays || 30}-day retention · ${view === "all" ? "every tour" : "flagged only"}</div></div>
+      <div class="sub">${record.complete ? "Full month" : `So far, through ${esc(prettyDate(s.dates[s.dates.length - 1]))}`} · ${view === "all" ? "every tour" : "flagged only"}</div></div>
     </div>
+    ${(record.liveDates || []).length ? `<div class="banner">${record.complete ? "All of this month's reports are here." : "This month is still going. New reports show up here as they come in."} Days from ${esc(prettyDate(record.liveDates[0]))} on can still be corrected on the shift page, so download again if something changes.</div>` : ""}
     <div class="banner">Every submitted report is kept. Tours listed as <strong>assumed</strong> had no report submitted that day — the shift report treats those as APON by default, which is not the same as a guide confirming it. Full daily reports live in the PDFs saved at close.</div>
     <div class="tiles">
-      <div class="tile"><span class="n">${s.dates.length}</span><span class="eyebrow">days archived</span></div>
+      <div class="tile"><span class="n">${s.dates.length}</span><span class="eyebrow">days with reports</span></div>
       <div class="tile"><span class="n">${s.reports}</span><span class="eyebrow">reports submitted</span></div>
       <div class="tile warn"><span class="n">${s.flagged}</span><span class="eyebrow">flagged</span></div>
       <div class="tile"><span class="n">${s.cleanDays}</span><span class="eyebrow">clean days</span></div>
@@ -385,6 +386,9 @@ function toCsv(record) {
     for (const o of day.overrides || []) {
       rows.push([date, wd, o.tour, "supervisor correction", "no", o.text, o.who || "", "", "Supervisor correction", o.at || "", "no"]);
     }
+    for (const [i, answer] of Object.entries(day.narrative || {}).sort((a, b) => Number(a[0]) - Number(b[0]))) {
+      rows.push([date, wd, N[Number(i)] || `Question ${Number(i) + 1}`, "shift answer", "no", answer, "", "", "Shift questions", "", "yes"]);
+    }
     for (const t of day.unreported || []) {
       rows.push([date, wd, t, "APON (assumed)", "no", "", "", "", "", "", "no"]);
     }
@@ -413,14 +417,17 @@ async function loadList() {
     if (!months.length) {
       $("#month").innerHTML = "";
       s.textContent = "";
-      $("#report").innerHTML = '<div class="empty">No months have been archived yet. The first roll-up happens once data passes the retention window.</div>';
+      $("#report").innerHTML = '<div class="empty">No reports yet. They show up here as soon as guides send them.</div>';
       return;
     }
     $("#month").innerHTML = months
-      .map((m) => `<option value="${m.month}">${esc(prettyMonth(m.month))} — ${m.flaggedCount} flagged across ${m.dayCount} days</option>`)
+      .map((m) => `<option value="${m.month}">${esc(prettyMonth(m.month))}${m.complete ? "" : " (so far)"} — ${m.reportCount} report${m.reportCount === 1 ? "" : "s"}</option>`)
       .join("");
     s.textContent = "";
-    await loadMonth(months[0].month);
+    // Open the last finished month, which is the one people come here to report on.
+    const first = months.find((m) => m.complete) || months[0];
+    $("#month").value = first.month;
+    await loadMonth(first.month);
   } catch (e) {
     s.className = "status bad"; s.textContent = e.message;
   }

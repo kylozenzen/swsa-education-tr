@@ -88,11 +88,11 @@ function nonEmptyNarrative(narrative) {
 
 async function buildDaySummary(db, date, tours, index) {
   const { blobs } = await db.list({ prefix: `submissions/${date}/` });
-  const submissions = (
-    await Promise.all(blobs.map((blob) => db.get(blob.key, { type: "json" }).catch(() => null)))
-  ).filter(Boolean);
+  // A report that can't be read stops here with an error. Skipping it would let
+  // the clean-up delete it without ever archiving it.
+  const submissions = (await Promise.all(blobs.map((blob) => db.get(blob.key, { type: "json" })))).filter(Boolean);
 
-  const dayRecord = (await db.get(`days/${date}`, { type: "json" }).catch(() => null)) || {};
+  const dayRecord = (await db.get(`days/${date}`, { type: "json" })) || {};
   const counts = { APON: 0, NS: 0, DNS: 0, ISSUE: 0, OTHER: 0 };
   let flaggedCount = 0;
 
@@ -158,6 +158,84 @@ async function buildDaySummary(db, date, tours, index) {
   };
 }
 
+const hasContent = (summary) => summary.totalReports > 0
+  || summary.overrides.length > 0
+  || Object.keys(summary.narrative).length > 0;
+
+/**
+ * Adds something entered for a day after that day was archived: a late report,
+ * a correction, or an answer to a shift question. Nothing already archived is
+ * lost, and running it twice adds nothing twice.
+ */
+export function mergeDay(archived, late) {
+  if (!archived) return late;
+  const same = (r) => [r.at, r.who, r.tour, r.status].join("|");
+  const known = archived.reports || archived.exceptions || [];
+  const seen = new Set(known.map(same));
+  const added = late.reports.filter((r) => !seen.has(same(r)));
+  const reports = [...known, ...added].sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  const counts = { APON: 0, NS: 0, DNS: 0, ISSUE: 0, OTHER: 0, ...archived.counts };
+  for (const r of added) counts[r.status in counts ? r.status : "OTHER"] += 1;
+  const corrected = new Set(late.overrides.map((o) => o.tour));
+  const reported = new Set(added.map((r) => r.tour));
+  return {
+    ...archived,
+    totalReports: (archived.totalReports || 0) + added.length,
+    flaggedCount: (archived.flaggedCount ?? known.length) + added.filter((r) => isFlagged(r.status, r.note)).length,
+    counts,
+    reports,
+    overrides: [...(archived.overrides || []).filter((o) => !corrected.has(o.tour)), ...late.overrides],
+    unreported: (archived.unreported || []).filter((t) => !reported.has(t)),
+    narrative: { ...(archived.narrative || {}), ...late.narrative },
+  };
+}
+
+/**
+ * Report counts for days that haven't been rolled up yet, by month:
+ * { "2026-11": { "2026-11-21": 19, ... } }. Reads only the list of names.
+ */
+export async function liveReportCounts(db) {
+  const byMonth = {};
+  const { blobs } = await db.list({ prefix: "submissions/" });
+  for (const blob of blobs) {
+    const date = dateFromKey(blob.key);
+    if (!date) continue;
+    const days = (byMonth[date.slice(0, 7)] ||= {});
+    days[date] = (days[date] || 0) + 1;
+  }
+  return byMonth;
+}
+
+/**
+ * The days of a month that are still live, in the same shape the roll-up
+ * stores. This is what makes a month complete the day it ends, instead of
+ * 30 days later. Nothing is written or deleted.
+ */
+export async function liveDays(db, month) {
+  const dates = new Set();
+  for (const prefix of [`submissions/${month}-`, `days/${month}-`]) {
+    const { blobs } = await db.list({ prefix });
+    for (const blob of blobs) {
+      const date = dateFromKey(blob.key);
+      if (date) dates.add(date);
+    }
+  }
+  if (!dates.size) return {};
+  const { tours } = await getTourConfig();
+  const index = tourIndex(tours);
+  const days = {};
+  const queue = [...dates].sort();
+  // A few days at a time keeps a busy month from opening hundreds of reads at once.
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    while (queue.length) {
+      const date = queue.shift();
+      const { summary } = await buildDaySummary(db, date, tours, index);
+      if (hasContent(summary)) days[date] = summary;
+    }
+  }));
+  return days;
+}
+
 async function purgeExpiredCooldowns(db) {
   const { blobs } = await db.list({ prefix: "cooldowns/" });
   const now = Date.now();
@@ -217,7 +295,8 @@ export async function runCleanup() {
 
   for (const [month, dates] of byMonth) {
     const key = `archives/${month}`;
-    const existing = (await db.get(key, { type: "json" }).catch(() => null)) || {
+    // An archive that can't be read stops the run, so it is never overwritten.
+    const existing = (await db.get(key, { type: "json" })) || {
       schemaVersion: 2,
       month,
       days: {},
@@ -229,12 +308,8 @@ export async function runCleanup() {
       const { summary, keys } = await buildDaySummary(db, date, tours, index);
       // Only store a day that has something in it, but always clear its raw keys.
       // A day whose only content is a supervisor correction still has to archive.
-      if (
-        summary.totalReports > 0 ||
-        summary.overrides.length > 0 ||
-        Object.keys(summary.narrative).length > 0
-      ) {
-        existing.days[date] = summary;
+      if (hasContent(summary)) {
+        existing.days[date] = mergeDay(existing.days[date], summary);
         archivedDates.push(date);
       }
       keysToDelete.push(...keys);
